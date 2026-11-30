@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+
+# Large data (raw IMDb downloads, embedding caches)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*.npy
+data/cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

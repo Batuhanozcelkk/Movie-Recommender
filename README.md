@@ -1,0 +1,104 @@
+# Movie Recommender
+
+**Topic code:** SE307-XX  <!-- TODO: fill in -->
+
+A chat-style movie and TV series recommender written in Python. The user describes what they feel like watching ("a slow, sad film set in space", "a funny series after 2015") and the program finds matching titles from IMDb data, showing posters, genres, year and IMDb rating. The home page works like a streaming site, with rows such as *Trending Now*, *Top Rated – Last 10 Years*, *Hidden Gems* and genre rows.
+
+## Members
+
+| Name | Student no. | GitHub username | Main part |
+|---|---|---|---|
+| Member 1 | | | `movies/data_pipeline.py` – IMDb data loading and filtering |
+| Member 2 | | | `movies/tmdb_client.py` – summaries, posters, trending |
+| Member 3 | | | `movies/recommender.py` – embeddings and ranking |
+| Member 4 | | | `movies/chatbot.py` – reading filters from user text |
+| Member 5 | | Batuhanozcelkk | `movies/home_sections.py`, `app.py` – home page rows and web app |
+
+## What the project does
+
+- **Chat recommendation:** the user's message is turned into a sentence embedding and compared with the plot summaries of every title. Filters written in the message (type, year, genre) are applied in Python, and the best matches are re-ranked using IMDb rating.
+- **Home page rows:** trending titles, top rated movies and series of the last 10 years, hidden gems (high rating, few votes) and one row per genre.
+- **Detail view:** poster, summary, genres, year and IMDb rating for each title.
+
+## How it works
+
+```
+IMDb + TMDB data → data_pipeline.py → tmdb_client.py → recommender.py → chatbot.py → app.py (Flask)
+```
+
+All logic is in Python. HTML templates (Jinja) and one CSS file are only used to display results.
+
+## Installation and running
+
+Requires Python 3.10 or newer.
+
+```bash
+git clone https://github.com/Batuhanozcelkk/Movie-Recommender.git
+cd Movie-Recommender
+python -m venv venv
+# Windows: venv\Scripts\activate   macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
+
+Then open http://127.0.0.1:5000 in a browser.
+
+**Optional:** copy `.env.example` to `.env` and add a free TMDB API key to show live trending titles. Without a key the app still runs and uses local data instead.
+
+**Rebuilding the dataset (optional, about 1 hour):** download `title.basics.tsv.gz` and `title.ratings.tsv.gz` from https://datasets.imdbws.com into `data/raw/`, then run `python scripts/build_dataset.py`.
+
+## Data sources
+
+- IMDb Non-Commercial Datasets – https://developer.imdb.com/non-commercial-datasets/ (titles, genres, ratings, vote counts)
+- TMDB API – https://www.themoviedb.org/ (plot summaries, posters, trending list). *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+
+No personal data is stored. The app has no user accounts.
+
+## Folder structure
+
+```
+Movie-Recommender/
+├── app.py                 # Flask web app (entry point)
+├── movies/                # all program logic
+│   ├── data_pipeline.py
+│   ├── tmdb_client.py
+│   ├── recommender.py
+│   ├── chatbot.py
+│   └── home_sections.py
+├── scripts/
+│   └── build_dataset.py   # builds data/processed/titles.csv from raw files
+├── templates/             # Jinja HTML templates
+├── static/                # CSS and images
+├── data/
+│   ├── raw/               # downloaded IMDb files (not in git)
+│   └── processed/         # prepared dataset used by the app
+├── tests/                 # pytest tests
+└── docs/
+    └── decisions.md       # design and code decisions log
+```
+
+## Running the tests
+
+```bash
+pytest
+```
+
+## Who did what
+
+TODO: fill in at the end, consistent with the commit history.
+
+## Presentation video
+
+TODO: link
+
+## External code, libraries and AI tools
+
+| Tool | Used for |
+|---|---|
+| pandas | loading and filtering the datasets |
+| sentence-transformers (`paraphrase-multilingual-MiniLM-L12-v2`) | turning summaries and user messages into embeddings |
+| scikit-learn | cosine similarity |
+| Flask | web server and HTML templates |
+| requests | TMDB API calls |
+| pytest | tests |
+| Claude (Anthropic) | TODO: describe what it was used for (planning, code suggestions, review…) |
