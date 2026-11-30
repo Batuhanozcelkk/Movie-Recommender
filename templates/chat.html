@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import title_card %}
+{% block title %}Ask · MovieMatch{% endblock %}
+{% block content %}
+<section class="chat">
+  <div class="chat-head">
+    <h1>Ask for a recommendation</h1>
+    {% if messages %}<a class="clear" href="{{ url_for('clear_chat') }}">New chat</a>{% endif %}
+  </div>
+  <div class="messages">
+    <div class="msg bot"><div class="bubble">Hi! Tell me what you feel like watching: a mood, a story, a genre, a year, movie or series. I'll find matching titles.</div></div>
+    {% for m in messages %}
+      <div class="msg {{ m.role }}"><div class="bubble">{{ m.text }}</div></div>
+      {% if results.get(loop.index0) %}
+        <div class="results">{% for t in results[loop.index0] %}{{ title_card(t) }}{% endfor %}</div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% if not messages %}
+  <div class="examples">
+    {% for e in examples %}<a href="{{ url_for('chat', q=e) }}">{{ e }}</a>{% endfor %}
+  </div>
+  {% endif %}
+  <form class="chat-form" method="post">
+    <input name="message" placeholder="Describe what you want to watch…" autocomplete="off" autofocus>
+    <button>Send</button>
+  </form>
+</section>
+{% endblock %}

@@ -43,6 +43,10 @@ python app.py
 
 Then open http://127.0.0.1:5000 in a browser.
 
+Until the full dataset is built, the app runs in **demo mode** with `data/sample/titles_sample.csv` (50 well-known titles, summaries written by the group, placeholder ratings). A "Demo data" badge is shown in this mode.
+
+If `sentence-transformers` cannot be installed or the model cannot be downloaded, the recommender automatically falls back to TF-IDF word matching.
+
 **Optional:** copy `.env.example` to `.env` and add a free TMDB API key to show live trending titles. Without a key the app still runs and uses local data instead.
 
 **Rebuilding the dataset (optional, about 1 hour):** download `title.basics.tsv.gz` and `title.ratings.tsv.gz` from https://datasets.imdbws.com into `data/raw/`, then run `python scripts/build_dataset.py`.
@@ -71,7 +75,8 @@ Movie-Recommender/
 ├── static/                # CSS and images
 ├── data/
 │   ├── raw/               # downloaded IMDb files (not in git)
-│   └── processed/         # prepared dataset used by the app
+│   ├── processed/         # full prepared dataset (titles.csv)
+│   └── sample/            # small demo dataset
 ├── tests/                 # pytest tests
 └── docs/
     └── decisions.md       # design and code decisions log

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import row, poster %}
+{% block content %}
+{% if hero %}
+<section class="hero" style="--c1: {{ hero.color }}; --c2: {{ hero.color2 }}">
+  <div class="hero-text">
+    <p class="eyebrow">Trending now</p>
+    <h1>{{ hero.title }}</h1>
+    <p class="meta"><span class="star">★ {{ hero.rating }}</span> IMDb · {{ hero.year }} · {{ hero.genres }}</p>
+    <p class="overview">{{ hero.overview }}</p>
+    <div class="buttons">
+      <a class="btn primary" href="{{ url_for('title', tconst=hero.id) }}">Details</a>
+      <a class="btn" href="{{ url_for('chat') }}">Find something like this mood</a>
+    </div>
+  </div>
+  <div class="hero-poster">{{ poster(hero, big=True) }}</div>
+</section>
+{% endif %}
+<form class="quick-ask" action="{{ url_for('chat') }}" method="post">
+  <input name="message" placeholder="What do you feel like watching? e.g. “a slow, sad film set in space”" autocomplete="off">
+  <button>Ask</button>
+</form>
+{% for heading, items in rows %}{{ row(heading, items) }}{% endfor %}
+{% endblock %}

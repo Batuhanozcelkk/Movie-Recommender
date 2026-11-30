@@ -3,21 +3,131 @@
 Owner: Member 5
 
 Run with:  python app.py   then open http://127.0.0.1:5000
+
+All decisions (what to show, in which order, which titles match) are made
+in Python. The HTML templates in templates/ only display the results.
 """
 
-from flask import Flask
+import hashlib
+import os
+import secrets
+from pathlib import Path
+
+import pandas as pd
+from flask import Flask, abort, redirect, render_template, request, session, url_for
+
+from movies.chatbot import ChatSession
+from movies.home_sections import home_rows
+from movies.recommender import Recommender
+from movies.tmdb_client import TMDBClient, poster_url
+
+BASE = Path(__file__).parent
+REAL_DATA = BASE / "data" / "processed" / "titles.csv"
+SAMPLE_DATA = BASE / "data" / "sample" / "titles_sample.csv"
+EXAMPLE_PROMPTS = [
+    "a slow, sad sci-fi movie set in space",
+    "funny series after 2018",
+    "scary movie with a twist",
+    "animated adventure for the whole family",
+]
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(BASE / ".env")
+except ImportError:
+    pass
+
+
+def load_titles() -> tuple[pd.DataFrame, bool]:
+    """Use the full dataset when it has been built, otherwise the small demo file."""
+    is_demo = not REAL_DATA.exists()
+    titles = pd.read_csv(SAMPLE_DATA if is_demo else REAL_DATA)
+    titles["overview"] = titles["overview"].fillna("")
+    return titles, is_demo
+
+
+def card(row) -> dict:
+    """Everything a template needs to draw one title card."""
+    hue = int(hashlib.md5(str(row["primaryTitle"]).encode()).hexdigest()[:6], 16) % 360
+    return {
+        "id": row["tconst"],
+        "title": row["primaryTitle"],
+        "year": int(row["startYear"]),
+        "kind": "Series" if row["kind"] == "series" else "Movie",
+        "genres": str(row.get("genres") or "").replace(",", " · "),
+        "rating": f"{row['averageRating']:.1f}",
+        "votes": f"{int(row['numVotes']):,}",
+        "overview": row.get("overview") or "",
+        "poster": poster_url(row.get("poster"), "w500"),
+        "color": f"hsl({hue}, 45%, 32%)",
+        "color2": f"hsl({(hue + 40) % 360}, 55%, 18%)",
+    }
+
+
+def cards(df: pd.DataFrame) -> list[dict]:
+    return [card(row) for _, row in df.iterrows()]
+
+
+titles, is_demo = load_titles()
+tmdb = TMDBClient(os.getenv("TMDB_API_KEY"))
+recommender = Recommender(titles)
+recommender.build()
+chats: dict[str, ChatSession] = {}   # in memory only, cleared when the app stops
 
 app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(16)
+
+
+@app.context_processor
+def common():
+    return {"is_demo": is_demo, "method": recommender.method}
+
+
+def current_chat() -> ChatSession:
+    if "chat_id" not in session:
+        session["chat_id"] = secrets.token_hex(8)
+    return chats.setdefault(session["chat_id"], ChatSession())
 
 
 @app.route("/")
 def home():
-    return "Movie Recommender – home page coming soon"
+    rows = [(heading, cards(df)) for heading, df in home_rows(titles, tmdb)]
+    hero = rows[0][1][0] if rows else None
+    return render_template("home.html", rows=rows, hero=hero)
 
 
-@app.route("/chat")
+@app.route("/chat", methods=["GET", "POST"])
 def chat():
-    return "Movie Recommender – chat page coming soon"
+    chat_session = current_chat()
+    message = request.form.get("message") or request.args.get("q")
+    if message and message.strip():
+        chat_session.reply(message.strip(), recommender)
+        return redirect(url_for("chat"))
+
+    messages = []
+    results_by_index = {}
+    for i, m in enumerate(chat_session.history):
+        messages.append({"role": m["role"], "text": m["text"]})
+        if m["role"] == "bot" and m.get("ids"):
+            found = titles.set_index("tconst").loc[m["ids"]].reset_index()
+            results_by_index[i] = cards(found)
+    return render_template("chat.html", messages=messages, results=results_by_index,
+                           examples=EXAMPLE_PROMPTS)
+
+
+@app.route("/chat/clear")
+def clear_chat():
+    chats.pop(session.get("chat_id", ""), None)
+    return redirect(url_for("chat"))
+
+
+@app.route("/title/<tconst>")
+def title(tconst):
+    match = titles[titles["tconst"] == tconst]
+    if match.empty:
+        abort(404)
+    similar = cards(recommender.similar_to(tconst, k=12))
+    return render_template("title.html", t=card(match.iloc[0]), similar=similar)
 
 
 if __name__ == "__main__":

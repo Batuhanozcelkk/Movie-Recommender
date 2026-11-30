@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import row, poster %}
+{% block title %}{{ t.title }} · MovieMatch{% endblock %}
+{% block content %}
+<section class="detail">
+  {{ poster(t, big=True) }}
+  <div>
+    <p class="eyebrow">{{ t.kind }} · {{ t.year }}</p>
+    <h1>{{ t.title }}</h1>
+    <p class="meta"><span class="star">★ {{ t.rating }}</span> IMDb · {{ t.votes }} votes</p>
+    <p class="genres">{{ t.genres }}</p>
+    <p class="overview">{{ t.overview }}</p>
+  </div>
+</section>
+{% if similar %}{{ row("More like this", similar) }}{% endif %}
+{% endblock %}
