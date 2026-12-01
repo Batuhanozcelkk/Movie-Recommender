@@ -33,3 +33,27 @@ def test_similar_excludes_itself(titles):
 def test_no_word_match_falls_back_to_best_rated(titles):
     top = make(titles).recommend("zzzz qqqq", Filters(kind="movie"), k=3)
     assert len(top) == 3 and (top["similarity"] == 0).all()
+
+
+def _similar_titles(titles, name, k=6):
+    rec = make(titles)
+    tconst = titles[titles["primaryTitle"] == name].iloc[0]["tconst"]
+    return rec.similar_to(tconst, k=k)
+
+
+def test_similar_titles_share_a_genre(titles):
+    similar = _similar_titles(titles, "Dune: Part Two")
+    for genres in similar["genres"]:
+        assert set(genres.split(",")) & {"Action", "Adventure", "Sci-Fi"}
+    assert "Succession" not in set(similar["primaryTitle"])
+
+
+def test_similar_to_space_film_finds_space_films(titles):
+    similar = set(_similar_titles(titles, "The Martian", k=5)["primaryTitle"])
+    assert similar & {"Interstellar", "Moon", "Arrival", "Dune: Part Two"}
+
+
+def test_jaccard():
+    from movies.recommender import jaccard
+    assert jaccard({"A", "B"}, {"B", "C"}) == 1 / 3
+    assert jaccard(set(), {"A"}) == 0.0

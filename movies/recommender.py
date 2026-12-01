@@ -110,11 +110,50 @@ class Recommender:
         return best.sort_values("score", ascending=False).head(k)
 
     def similar_to(self, tconst: str, k: int = 10) -> pd.DataFrame:
-        """Titles similar to one title (used on the detail page)."""
-        matches = self.titles[self.titles["tconst"] == tconst]
-        if matches.empty:
-            return matches
-        return self.recommend(title_text(matches.iloc[0]), k=k, exclude=[tconst])
+        """Titles similar to one title (used on the "More like this" row).
+
+        Unlike a free-text search, here we know a lot about the starting title,
+        so the score mixes three things:
+          - story similarity: the title's own vector compared with all others
+          - genre overlap: share of genres in common (Jaccard), so a sci-fi war
+            epic is not matched with a family drama just because both say "family"
+          - a small bonus for good ratings
+        Titles that share no genre at all are left out when enough others exist.
+        """
+        positions = self.titles.index[self.titles["tconst"] == tconst]
+        if len(positions) == 0:
+            return self.titles.iloc[0:0]
+        if self.vectors is None:
+            self.build()
+        i = positions[0]
+
+        pool = self.titles.copy()
+        pool["similarity"] = cosine_similarity(self.vectors[i:i + 1], self.vectors)[0]
+        own_genres = genre_set(pool.at[i, "genres"])
+        pool["genre_overlap"] = pool["genres"].map(lambda g: jaccard(own_genres, genre_set(g)))
+        pool = pool.drop(index=i)
+
+        sharing = pool[pool["genre_overlap"] > 0]
+        if len(sharing) >= k:
+            pool = sharing
+
+        top_similarity = pool["similarity"].max() or 1
+        pool["score"] = (SIMILAR_WEIGHTS["story"] * pool["similarity"] / top_similarity
+                         + SIMILAR_WEIGHTS["genre"] * pool["genre_overlap"]
+                         + SIMILAR_WEIGHTS["rating"] * pool["averageRating"] / 10)
+        return pool.sort_values("score", ascending=False).head(k)
+
+
+SIMILAR_WEIGHTS = {"story": 0.55, "genre": 0.35, "rating": 0.10}
+
+
+def genre_set(genres) -> set[str]:
+    return {g.strip() for g in str(genres or "").split(",") if g.strip() and g != "nan"}
+
+
+def jaccard(a: set, b: set) -> float:
+    """Shared items divided by all items: 1.0 = same genres, 0.0 = nothing in common."""
+    return len(a & b) / len(a | b) if a and b else 0.0
 
 
 def apply_filters(titles: pd.DataFrame, filters) -> pd.Series:

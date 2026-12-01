@@ -43,11 +43,11 @@ python app.py
 
 Then open http://127.0.0.1:5000 in a browser.
 
-Until the full dataset is built, the app runs in **demo mode** with `data/sample/titles_sample.csv` (50 well-known titles, summaries written by the group, placeholder ratings). A "Demo data" badge is shown in this mode.
+Until the full dataset is built, the app runs in **demo mode** with `data/sample/titles_sample.csv` (50 well-known titles with short spoiler-free summaries written for this project, placeholder ratings). A "Demo data" badge is shown in this mode.
 
 If `sentence-transformers` cannot be installed or the model cannot be downloaded, the recommender automatically falls back to TF-IDF word matching.
 
-**Optional:** copy `.env.example` to `.env` and add a free TMDB API key to show live trending titles. Without a key the app still runs and uses local data instead.
+**Optional – posters and live trending:** copy `.env.example` to `.env` and add a free TMDB API key. Then run `python scripts/add_posters.py` once to download poster links. Without a key the app still runs, with coloured cards instead of posters and local data for the trending row.
 
 **Rebuilding the dataset (optional, about 1 hour):** download `title.basics.tsv.gz` and `title.ratings.tsv.gz` from https://datasets.imdbws.com into `data/raw/`, then run `python scripts/build_dataset.py`.
 
@@ -70,7 +70,8 @@ Movie-Recommender/
 │   ├── chatbot.py
 │   └── home_sections.py
 ├── scripts/
-│   └── build_dataset.py   # builds data/processed/titles.csv from raw files
+│   ├── build_dataset.py   # builds data/processed/titles.csv from raw files
+│   └── add_posters.py     # adds TMDB poster links to a titles CSV
 ├── templates/             # Jinja HTML templates
 ├── static/                # CSS and images
 ├── data/

@@ -63,6 +63,26 @@ class TMDBClient:
                         "poster_path": first.get("poster_path")}
         return None
 
+    def search(self, title: str, year: int | None = None, kind: str = "movie") -> dict | None:
+        """Find a title by name (and year). Used when we have no IMDb id.
+
+        Returns the same fields as find_by_imdb_id, or None.
+        """
+        media = "movie" if kind == "movie" else "tv"
+        params = {"query": title}
+        if year:
+            params["year" if media == "movie" else "first_air_date_year"] = int(year)
+        data = self._get(f"/search/{media}", **params)
+        results = (data or {}).get("results") or []
+        if not results and year:              # years sometimes differ by one between sites
+            return self.search(title, None, kind)
+        if not results:
+            return None
+        first = results[0]
+        return {"tmdb_id": first.get("id"), "media": media,
+                "overview": first.get("overview") or None,
+                "poster_path": first.get("poster_path")}
+
     def external_imdb_id(self, media: str, tmdb_id: int) -> str | None:
         data = self._get(f"/{media}/{tmdb_id}/external_ids")
         return data.get("imdb_id") if data else None
