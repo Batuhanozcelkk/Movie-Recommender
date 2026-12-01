@@ -74,7 +74,8 @@ def main():
             print("The key was rejected. Copy it again from themoviedb.org > Settings > API "
                   "and check there are no extra characters in .env.")
         elif "reach" in problem:
-            print("Check your internet connection, or whether a firewall/VPN blocks api.themoviedb.org.")
+            print("Your browser may reach TMDB while Python cannot, usually because your internet provider's DNS\n"
+                  "blocks it. Set your DNS to 8.8.8.8 / 9.9.9.9, or try another network (e.g. phone hotspot).")
         sys.exit(1)
     kind = "Read Access Token" if client.uses_token else "API Key"
     print(f"TMDB connection OK (using your {kind}).")

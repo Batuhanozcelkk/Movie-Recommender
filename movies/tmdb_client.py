@@ -61,7 +61,8 @@ class TMDBClient:
         try:
             response = self._request(path, params)
         except requests.RequestException as error:
-            self.last_error = f"could not reach TMDB ({type(error).__name__})"
+            detail = str(error).split("(Caused by")[-1].strip(" )")[:160]
+            self.last_error = f"could not reach TMDB ({type(error).__name__}: {detail})"
             return None
         if response.status_code != 200:
             try:
