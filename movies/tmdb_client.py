@@ -24,30 +24,62 @@ def poster_url(poster_path, size: str = "w300"):
 
 class TMDBClient:
     def __init__(self, api_key: str | None = None, timeout: float = 10):
-        self.api_key = api_key
+        # strip spaces and quotes that often come along when the key is pasted
+        self.api_key = (api_key or "").strip().strip('"').strip("'") or None
         self.timeout = timeout
+        self.last_error: str | None = None
         self._cache: dict = {}
 
     @property
     def has_key(self) -> bool:
         return bool(self.api_key)
 
+    @property
+    def uses_token(self) -> bool:
+        """TMDB gives two kinds of key: a short 32-character "API Key" and a long
+        "Read Access Token" (starts with eyJ). Both work, but are sent differently."""
+        return bool(self.api_key) and len(self.api_key) > 40
+
+    def _request(self, path: str, params: dict):
+        if self.uses_token:
+            return requests.get(f"{API_URL}{path}", params=params, timeout=self.timeout,
+                                headers={"Authorization": f"Bearer {self.api_key}"})
+        return requests.get(f"{API_URL}{path}", timeout=self.timeout,
+                            params={"api_key": self.api_key, **params})
+
     def _get(self, path: str, **params):
-        """GET a TMDB endpoint. Returns parsed JSON, or None on any error."""
+        """GET a TMDB endpoint. Returns parsed JSON, or None on any error.
+
+        The reason for the last failure is kept in self.last_error.
+        """
         if not self.has_key:
+            self.last_error = "no API key"
             return None
         key = (path, tuple(sorted(params.items())))
         if key in self._cache:
             return self._cache[key]
         try:
-            response = requests.get(f"{API_URL}{path}", timeout=self.timeout,
-                                    params={"api_key": self.api_key, **params})
-            response.raise_for_status()
-            data = response.json()
-        except (requests.RequestException, ValueError):
+            response = self._request(path, params)
+        except requests.RequestException as error:
+            self.last_error = f"could not reach TMDB ({type(error).__name__})"
             return None
+        if response.status_code != 200:
+            try:
+                message = response.json().get("status_message", "")
+            except ValueError:
+                message = response.text[:120]
+            self.last_error = f"HTTP {response.status_code}: {message}"
+            return None
+        self.last_error = None
+        data = response.json()
         self._cache[key] = data
         return data
+
+    def check(self) -> str | None:
+        """Make one small test request. Returns None if the key works, else the reason."""
+        if self._get("/configuration") is None:
+            return self.last_error
+        return None
 
     def find_by_imdb_id(self, imdb_id: str) -> dict | None:
         """Return {'tmdb_id', 'media', 'overview', 'poster_path'} for an IMDb id, or None."""

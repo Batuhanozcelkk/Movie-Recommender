@@ -67,6 +67,18 @@ def main():
     if not client.has_key:
         sys.exit("TMDB_API_KEY is missing. Copy .env.example to .env and paste your key.")
 
+    problem = client.check()
+    if problem:
+        print(f"TMDB test request failed: {problem}")
+        if "401" in problem:
+            print("The key was rejected. Copy it again from themoviedb.org > Settings > API "
+                  "and check there are no extra characters in .env.")
+        elif "reach" in problem:
+            print("Check your internet connection, or whether a firewall/VPN blocks api.themoviedb.org.")
+        sys.exit(1)
+    kind = "Read Access Token" if client.uses_token else "API Key"
+    print(f"TMDB connection OK (using your {kind}).")
+
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_FILE
     added = add_posters(path, client)
     print(f"Added {added} posters to {path.name}. Restart the app to see them.")
