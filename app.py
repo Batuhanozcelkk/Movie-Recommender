@@ -11,6 +11,7 @@ in Python. The HTML templates in templates/ only display the results.
 import hashlib
 import os
 import secrets
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -180,5 +181,10 @@ if __name__ == "__main__":
     if port_in_use(5000):
         raise SystemExit("Port 5000 is already in use: another copy of the app is still running.\n"
                          "Close it first (Windows: taskkill /F /IM python.exe), then start again.")
+    # --public: for sharing through a tunnel link. Debug mode is turned off there,
+    # because its error page has a code console that must never be reachable from outside.
+    public = "--public" in sys.argv
+    if public:
+        print("Public mode: debug is off. Share the tunnel link, not this address.")
     # the auto-reloader would load the model and data twice, so it is turned off
-    app.run(debug=True, use_reloader=False)
+    app.run(debug=not public, use_reloader=False, threaded=True)
