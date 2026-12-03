@@ -85,3 +85,29 @@ def test_build_saves_csv(raw_files, tmp_path):
     build_imdb_list(basics, ratings, out)
     saved = pd.read_csv(out)
     assert len(saved) == 4
+
+
+EPISODES = """tconst\tparentTconst\tseasonNumber\tepisodeNumber
+tt21\ttt04\t1\t1
+tt22\ttt04\t1\t2
+tt23\ttt04\t2\t1
+tt24\ttt04\t0\t1
+tt25\ttt04\t\\N\t\\N
+tt26\ttt99\t1\t1
+"""
+EPISODE_BASICS = BASICS + """tt21\ttvEpisode\tPilot\tPilot\t0\t2018\t\\N\t50\tCrime
+tt22\ttvEpisode\tSecond\tSecond\t0\t2018\t\\N\t50\tCrime
+tt23\ttvEpisode\tNew Season\tNew Season\t0\t2019\t\\N\t50\tCrime
+tt24\ttvEpisode\tSpecial\tSpecial\t0\t2018\t\\N\t50\tCrime
+"""
+
+
+def test_load_episodes(tmp_path):
+    from movies.data_pipeline import load_episodes
+    (tmp_path / "e.tsv").write_text(EPISODES, encoding="utf-8")
+    (tmp_path / "b.tsv").write_text(EPISODE_BASICS, encoding="utf-8")
+    ratings = pd.DataFrame({"tconst": ["tt21", "tt23"], "averageRating": [8.0, 9.1], "numVotes": [500, 900]})
+    eps = load_episodes(tmp_path / "e.tsv", tmp_path / "b.tsv", ratings, ["tt04"])
+    assert list(eps["tconst"]) == ["tt21", "tt22", "tt23"]       # specials, unnumbered and other series dropped
+    assert list(eps["title"]) == ["Pilot", "Second", "New Season"]
+    assert eps.loc[2, "averageRating"] == 9.1 and pd.isna(eps.loc[1, "averageRating"])

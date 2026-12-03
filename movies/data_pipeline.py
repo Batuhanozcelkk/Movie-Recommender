@@ -74,3 +74,44 @@ def build_imdb_list(basics_path: str, ratings_path: str, out_path: str | None = 
     if out_path:
         titles.to_csv(out_path, index=False)
     return titles
+
+
+# ---------- episodes of the kept series ----------
+
+EPISODE_COLUMNS = ["parentTconst", "seasonNumber", "episodeNumber", "tconst",
+                   "title", "year", "averageRating", "numVotes"]
+
+
+def load_episodes(episode_path: str, basics_path: str, ratings: pd.DataFrame,
+                  series_ids, chunk_size: int = 1_000_000) -> pd.DataFrame:
+    """All numbered episodes of the given series, with title, year and IMDb rating.
+
+    title.episode links each episode to its series. Episode names and years are
+    in title.basics, which is read in chunks keeping only the episodes we need
+    (the file has about 9 million episodes in total).
+    """
+    series_ids = set(series_ids)
+    links = pd.concat(
+        chunk[chunk["parentTconst"].isin(series_ids)]
+        for chunk in pd.read_csv(episode_path, sep="\t", na_values="\\N", dtype=str,
+                                 quoting=3, chunksize=chunk_size))
+    for col in ["seasonNumber", "episodeNumber"]:
+        links[col] = pd.to_numeric(links[col], errors="coerce")
+    links = links.dropna(subset=["seasonNumber", "episodeNumber"])
+    links = links[links["seasonNumber"] > 0]   # season 0 = specials
+
+    wanted = set(links["tconst"])
+    names = pd.concat(
+        chunk[chunk["tconst"].isin(wanted)]
+        for chunk in pd.read_csv(basics_path, sep="\t", na_values="\\N", dtype=str, quoting=3,
+                                 usecols=["tconst", "primaryTitle", "startYear"],
+                                 chunksize=chunk_size))
+    names = names.rename(columns={"primaryTitle": "title", "startYear": "year"})
+    names["year"] = pd.to_numeric(names["year"], errors="coerce")
+
+    episodes = (links.merge(names, on="tconst", how="left")
+                     .merge(ratings, on="tconst", how="left"))
+    episodes[["seasonNumber", "episodeNumber"]] = episodes[["seasonNumber", "episodeNumber"]].astype(int)
+    return (episodes[EPISODE_COLUMNS]
+            .sort_values(["parentTconst", "seasonNumber", "episodeNumber"])
+            .reset_index(drop=True))

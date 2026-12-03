@@ -33,3 +33,10 @@ def test_categories_pages():
     page = client.get("/categories/Drama?kind=series&sort=newest")
     assert page.status_code == 200 and b"Newest" in page.data
     assert client.get("/categories/NotAGenre").status_code == 404
+
+
+def test_series_page_has_facts():
+    client = webapp.app.test_client()
+    series_id = webapp.titles[webapp.titles["kind"] == "series"].iloc[0]["tconst"]
+    page = client.get(f"/title/{series_id}")
+    assert page.status_code == 200

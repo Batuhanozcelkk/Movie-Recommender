@@ -21,3 +21,5 @@ Write each decision here as you make it, with the date and your name. This makes
 | 2026-12-03 | Group | Best lists use IMDb weighted rating (m = 25,000 votes) | Plain rating put titles with few, very high votes above well-known classics |
 | 2026-12-03 | Group | Separate Movies, Series and Categories pages; categories built from the genres found in the data | Easier browsing; no hard-coded genre list to keep up to date |
 | 2026-12-03 | Group | `python app.py --public` turns debug mode off | The debug error page has a code console; it must never be reachable through a shared link |
+| 2026-12-03 | Group | Series facts and episodes: IMDb episode file for structure and ratings, TMDB on page open for descriptions, status and images | Works offline with IMDb data; TMDB adds what IMDb does not have, and is cached in memory |
+| 2026-12-03 | Group | Episode rating chart scaled between the season lowest and highest rating | On a 0-10 or 5-10 scale all bars looked the same height |

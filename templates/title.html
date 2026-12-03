@@ -10,7 +10,64 @@
     <p class="meta"><span class="star">★ {{ t.rating }}</span> IMDb · {{ t.votes }} votes</p>
     <p class="genres">{{ t.genres }}</p>
     <p class="overview">{{ t.overview }}</p>
+    {% if info %}
+    <div class="series-facts">
+      {% if info.status %}<span class="status status-{{ info.status | lower | replace(' ', '-') }}">{{ info.status }}</span>{% endif %}
+      {% if info.seasons %}<span>{{ info.seasons }} season{{ 's' if info.seasons != 1 }}</span>{% endif %}
+      {% if info.episodes %}<span>{{ info.episodes }} episodes</span>{% endif %}
+      <span>{{ info.years }}</span>
+      {% if info.next_air_date %}<span>Next episode: {{ info.next_air_date }}</span>{% endif %}
+    </div>
+    {% endif %}
   </div>
 </section>
+
+{% if info and info.season_numbers %}
+<section class="episodes" id="episodes">
+  <div class="episodes-head">
+    <h2>Episodes</h2>
+    <div class="pills seasons">
+      {% for n in info.season_numbers %}
+      <a class="{{ 'on' if n == season }}" href="{{ url_for('title', tconst=t.id, season=n) }}#episodes">Season {{ n }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% set rated = episodes | selectattr('rating') | list %}
+  {% if rated %}
+  <div class="rating-chart" aria-label="IMDb rating of each episode in season {{ season }}">
+    {% for e in episodes %}
+    <a class="bar-col" href="#ep-{{ e.number }}" title="E{{ e.number }} · {{ e.title }} · {{ e.rating or 'no rating' }}">
+      <span class="bar-value">{{ e.rating or '' }}</span>
+      <span class="bar" style="height: {{ e.bar }}%"></span>
+      <span class="bar-label">{{ e.number }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <ol class="episode-list">
+    {% for e in episodes %}
+    <li class="episode" id="ep-{{ e.number }}">
+      <div class="ep-image" style="--c1: {{ t.color }}; --c2: {{ t.color2 }}">
+        {% if e.image %}<img src="{{ e.image }}" alt="" loading="lazy">{% else %}<span>{{ e.number }}</span>{% endif %}
+      </div>
+      <div class="ep-text">
+        <div class="ep-top">
+          <h3>{{ e.number }}. {{ e.title }}</h3>
+          {% if e.rating %}<span class="star">★ {{ e.rating }}</span>{% endif %}
+        </div>
+        <p class="ep-meta">
+          {% if e.upcoming %}<span class="soon">Coming {{ e.air_date }}</span>{% else %}{{ e.air_date }}{% endif %}
+          {% if e.votes %} · {{ e.votes }} votes{% endif %}
+        </p>
+        {% if e.overview %}<p class="ep-overview">{{ e.overview }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
 {% if similar %}{{ row("More like this", similar) }}{% endif %}
 {% endblock %}

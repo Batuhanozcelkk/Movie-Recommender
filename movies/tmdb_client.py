@@ -133,6 +133,16 @@ class TMDBClient:
                 "overview": first.get("overview") or None,
                 "poster_path": first.get("poster_path")}
 
+    def tv_details(self, tmdb_id: int) -> dict | None:
+        """Series facts: status ("Returning Series", "Ended", "Canceled"...), season and
+        episode counts, first/last air date and the next episode if one is announced."""
+        return self._get(f"/tv/{tmdb_id}")
+
+    def tv_season(self, tmdb_id: int, season: int) -> list[dict]:
+        """Episodes of one season: episode_number, name, overview, air_date, still_path."""
+        data = self._get(f"/tv/{tmdb_id}/season/{season}")
+        return (data or {}).get("episodes") or []
+
     def external_imdb_id(self, media: str, tmdb_id: int) -> str | None:
         data = self._get(f"/{media}/{tmdb_id}/external_ids")
         return data.get("imdb_id") if data else None

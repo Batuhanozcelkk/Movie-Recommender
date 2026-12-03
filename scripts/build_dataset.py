@@ -12,10 +12,13 @@ Steps
    saves its progress to data/processed/tmdb_details.csv. If it is stopped
    (Ctrl+C, internet cut, computer off) it continues where it left off.
 4. Keep only titles that have a summary and save data/processed/titles.csv.
+5. Save every numbered episode of the kept series (season, number, name,
+   year, IMDb rating) to data/processed/episodes.csv.gz.
 
 Needs TMDB_API_KEY in .env. Options:
     --limit N      only process the N most voted titles (quick test)
     --workers N    parallel TMDB requests (default 8)
+    --episodes     only redo step 5, using the titles.csv that already exists
 """
 
 import argparse
@@ -33,15 +36,17 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from movies import dns_fallback  # noqa: E402
-from movies.data_pipeline import build_imdb_list  # noqa: E402
+from movies.data_pipeline import build_imdb_list, load_episodes, load_ratings  # noqa: E402
 from movies.tmdb_client import TMDBClient  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
 PROCESSED = ROOT / "data" / "processed"
 IMDB_URL = "https://datasets.imdbws.com/"
 IMDB_FILES = ["title.basics.tsv.gz", "title.ratings.tsv.gz"]
+EPISODE_FILE = "title.episode.tsv.gz"
 DETAILS_FILE = PROCESSED / "tmdb_details.csv"
 OUTPUT_FILE = PROCESSED / "titles.csv"
+EPISODES_OUTPUT = PROCESSED / "episodes.csv.gz"
 MAX_AGE_DAYS = 7
 APP_COLUMNS = ["tconst", "primaryTitle", "kind", "titleType", "startYear", "endYear",
                "runtimeMinutes", "genres", "averageRating", "numVotes", "overview", "poster"]
@@ -138,11 +143,29 @@ def build_final(imdb: pd.DataFrame) -> pd.DataFrame:
     return titles
 
 
+def build_episodes(basics: Path, ratings: Path, titles: pd.DataFrame) -> pd.DataFrame:
+    series_ids = titles.loc[titles["kind"] == "series", "tconst"]
+    episodes = load_episodes(download(EPISODE_FILE), basics, load_ratings(ratings), series_ids)
+    episodes.to_csv(EPISODES_OUTPUT, index=False)   # .gz name: pandas compresses it
+    return episodes
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--limit", type=int, help="only the N most voted titles")
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--episodes", action="store_true", help="only build episodes.csv.gz")
     args = parser.parse_args()
+
+    if args.episodes:
+        if not OUTPUT_FILE.exists():
+            sys.exit("titles.csv does not exist yet. Run the script without --episodes first.")
+        print("Building the episode list (takes a few minutes)")
+        basics, ratings = (download(name) for name in IMDB_FILES)
+        episodes = build_episodes(basics, ratings, pd.read_csv(OUTPUT_FILE))
+        print(f"Done: {len(episodes):,} episodes of {episodes['parentTconst'].nunique():,} series "
+              f"saved to {EPISODES_OUTPUT.relative_to(ROOT)}. Restart the app to use them.")
+        return
 
     try:
         from dotenv import load_dotenv
@@ -161,10 +184,10 @@ def main():
         sys.exit(f"TMDB test request failed: {problem}")
     print("TMDB connection OK.")
 
-    print("1/4 Downloading IMDb files")
+    print("1/5 Downloading IMDb files")
     basics, ratings = (download(name) for name in IMDB_FILES)
 
-    print("2/4 Filtering titles (takes a minute or two)")
+    print("2/5 Filtering titles (takes a minute or two)")
     PROCESSED.mkdir(parents=True, exist_ok=True)
     imdb = build_imdb_list(basics, ratings).sort_values("numVotes", ascending=False)
     if args.limit:
@@ -173,17 +196,21 @@ def main():
     print(f"  {len(imdb):,} titles: {counts.get('movie', 0):,} movies, "
           f"{counts.get('series', 0):,} series")
 
-    print("3/4 Getting summaries and posters from TMDB")
+    print("3/5 Getting summaries and posters from TMDB")
     try:
         fetch_details(client, list(imdb["tconst"]), workers=args.workers)
     except KeyboardInterrupt:
         print("\nStopped. Progress is saved; run the script again to continue.")
         return
 
-    print("4/4 Saving the final dataset")
+    print("4/5 Saving the final dataset")
     titles = build_final(imdb)
     with_poster = titles["poster"].notna().sum()
-    print(f"Done: {len(titles):,} titles with a summary ({with_poster:,} with a poster)")
+    print(f"  {len(titles):,} titles with a summary ({with_poster:,} with a poster)")
+
+    print("5/5 Building the episode list for series")
+    episodes = build_episodes(basics, ratings, titles)
+    print(f"Done: {len(episodes):,} episodes of {episodes['parentTconst'].nunique():,} series")
     print(f"Saved to {OUTPUT_FILE.relative_to(ROOT)}. Restart the app to use it.")
 
 

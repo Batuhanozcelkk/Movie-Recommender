@@ -19,13 +19,16 @@ from flask import Flask, abort, redirect, render_template, request, session, url
 
 from movies.chatbot import ChatSession
 from movies.home_sections import KIND_NAMES, SORTS, browse_rows, genre_counts, genre_page, home_rows
+from movies import dns_fallback
 from movies.recommender import Recommender
+from movies.series_info import SeriesInfo
 from movies.tmdb_client import TMDBClient, poster_url
 
 BASE = Path(__file__).parent
 REAL_DATA = BASE / "data" / "processed" / "titles.csv"
 SAMPLE_DATA = BASE / "data" / "sample" / "titles_sample.csv"
 EMBEDDING_CACHE = BASE / "data" / "processed" / "embeddings.npz"
+EPISODES_FILE = BASE / "data" / "processed" / "episodes.csv.gz"
 EXAMPLE_PROMPTS = [
     "a slow, sad sci-fi movie set in space",
     "funny series after 2018",
@@ -72,6 +75,9 @@ def cards(df: pd.DataFrame) -> list[dict]:
 
 titles, is_demo = load_titles()
 tmdb = TMDBClient(os.getenv("TMDB_API_KEY"))
+if tmdb.has_key:
+    dns_fallback.enable_for("api.themoviedb.org")   # see movies/dns_fallback.py
+series_info = SeriesInfo.from_file(EPISODES_FILE, tmdb)
 recommender = Recommender(titles)
 if not is_demo and recommender.method == "embedding" and not EMBEDDING_CACHE.exists():
     print(f"First start with the full dataset: computing embeddings for {len(titles):,} titles.")
@@ -164,8 +170,17 @@ def title(tconst):
     match = titles[titles["tconst"] == tconst]
     if match.empty:
         abort(404)
+    row = match.iloc[0]
     similar = cards(recommender.similar_to(tconst, k=12))
-    return render_template("title.html", t=card(match.iloc[0]), similar=similar)
+    info, episodes, season = None, [], None
+    if row["kind"] == "series":
+        info = series_info.summary(row)
+        if info["season_numbers"]:
+            requested = request.args.get("season", type=int)
+            season = requested if requested in info["season_numbers"] else info["season_numbers"][0]
+            episodes = series_info.season(tconst, season)
+    return render_template("title.html", t=card(row), similar=similar,
+                           info=info, episodes=episodes, season=season)
 
 
 def port_in_use(port: int) -> bool:
