@@ -167,6 +167,18 @@ def title(tconst):
     return render_template("title.html", t=card(match.iloc[0]), similar=similar)
 
 
+def port_in_use(port: int) -> bool:
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
 if __name__ == "__main__":
+    # On Windows a second copy can start on the same port without an error,
+    # while the old copy keeps answering. Stop early with a clear message instead.
+    if port_in_use(5000):
+        raise SystemExit("Port 5000 is already in use: another copy of the app is still running.\n"
+                         "Close it first (Windows: taskkill /F /IM python.exe), then start again.")
     # the auto-reloader would load the model and data twice, so it is turned off
     app.run(debug=True, use_reloader=False)
