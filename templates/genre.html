@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import title_card %}
+{% block title %}{{ genre }} · MovieMatch{% endblock %}
+{% block content %}
+<div class="list-head">
+  <h1 class="page-title">{{ genre }}</h1>
+  <a class="back" href="{{ url_for('categories') }}">All categories</a>
+</div>
+<div class="filters">
+  <div class="pills">
+    <a class="{{ 'on' if not kind }}" href="{{ url_for('genre', genre=genre, sort=sort) }}">All</a>
+    {% for k, name in kinds.items() %}
+    <a class="{{ 'on' if kind == k }}" href="{{ url_for('genre', genre=genre, kind=k, sort=sort) }}">{{ name }}</a>
+    {% endfor %}
+  </div>
+  <div class="pills">
+    {% for s, name in sorts.items() %}
+    <a class="{{ 'on' if sort == s }}" href="{{ url_for('genre', genre=genre, kind=kind, sort=s) }}">{{ name }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% if items %}
+<div class="results list-grid">{% for t in items %}{{ title_card(t) }}{% endfor %}</div>
+{% else %}
+<p class="empty">No titles here yet.</p>
+{% endif %}
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}<a href="{{ url_for('genre', genre=genre, kind=kind, sort=sort, page=page-1) }}">&#8249; Previous</a>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a href="{{ url_for('genre', genre=genre, kind=kind, sort=sort, page=page+1) }}">Next &#8250;</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -18,3 +18,18 @@ def test_chat_round_trip():
 
 def test_unknown_title_is_404():
     assert webapp.app.test_client().get("/title/nope").status_code == 404
+
+
+def test_browse_pages():
+    client = webapp.app.test_client()
+    movies = client.get("/movies").data.decode()
+    assert "Most Popular Movies" in movies
+    assert "Most Popular Series" in client.get("/series").data.decode()
+
+
+def test_categories_pages():
+    client = webapp.app.test_client()
+    assert b"Drama" in client.get("/categories").data
+    page = client.get("/categories/Drama?kind=series&sort=newest")
+    assert page.status_code == 200 and b"Newest" in page.data
+    assert client.get("/categories/NotAGenre").status_code == 404

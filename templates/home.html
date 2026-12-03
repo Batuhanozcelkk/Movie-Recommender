@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% block title %}{{ page_title ~ " · " if page_title }}MovieMatch{% endblock %}
 {% from "_macros.html" import row, poster %}
 {% block content %}
+{% if page_title %}<h1 class="page-title">{{ page_title }}</h1>{% endif %}
 {% if hero %}
 <section class="hero" style="--c1: {{ hero.color }}; --c2: {{ hero.color2 }}">
   <div class="hero-text">

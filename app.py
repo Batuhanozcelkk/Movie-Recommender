@@ -17,7 +17,7 @@ import pandas as pd
 from flask import Flask, abort, redirect, render_template, request, session, url_for
 
 from movies.chatbot import ChatSession
-from movies.home_sections import home_rows
+from movies.home_sections import KIND_NAMES, SORTS, browse_rows, genre_counts, genre_page, home_rows
 from movies.recommender import Recommender
 from movies.tmdb_client import TMDBClient, poster_url
 
@@ -82,9 +82,14 @@ app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(16)
 
 
+GENRES = genre_counts(titles, min_titles=20 if is_demo else 100)
+GENRE_NAMES = {g for g, _ in GENRES}
+
+
 @app.context_processor
 def common():
-    return {"is_demo": is_demo, "method": recommender.method}
+    return {"is_demo": is_demo, "method": recommender.method,
+            "nav_genres": sorted(g for g, _ in GENRES)}
 
 
 def current_chat() -> ChatSession:
@@ -98,6 +103,34 @@ def home():
     rows = [(heading, cards(df)) for heading, df in home_rows(titles, tmdb)]
     hero = rows[0][1][0] if rows else None
     return render_template("home.html", rows=rows, hero=hero)
+
+
+@app.route("/movies")
+@app.route("/series")
+def browse():
+    kind = "movie" if request.path == "/movies" else "series"
+    rows = [(heading, cards(df)) for heading, df in browse_rows(titles, kind, tmdb)]
+    hero = rows[0][1][0] if rows else None
+    return render_template("home.html", rows=rows, hero=hero, page_title=KIND_NAMES[kind])
+
+
+@app.route("/categories")
+def categories():
+    return render_template("categories.html", genres=GENRES)
+
+
+@app.route("/categories/<genre>")
+def genre(genre):
+    if genre not in GENRE_NAMES:
+        abort(404)
+    kind = request.args.get("kind") if request.args.get("kind") in KIND_NAMES else None
+    sort = request.args.get("sort") if request.args.get("sort") in SORTS else "rating"
+    page = max(request.args.get("page", 1, type=int), 1)
+    found, total = genre_page(titles, genre, kind, sort, page)
+    pages = max((total + 59) // 60, 1)
+    return render_template("genre.html", genre=genre, items=cards(found), total=total,
+                           kind=kind, sort=sort, page=page, pages=pages,
+                           kinds=KIND_NAMES, sorts=SORTS)
 
 
 @app.route("/chat", methods=["GET", "POST"])

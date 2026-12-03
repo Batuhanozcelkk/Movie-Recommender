@@ -18,3 +18,5 @@ Write each decision here as you make it, with the date and your name. This makes
 | 2026-12-03 | Group | Flask auto-reloader turned off | It imported the app twice, loading the model and data twice |
 
 | 2026-12-03 | Group | Rows scroll with hover arrows (one small JS file), scrollbar hidden | Netflix-like browsing; the only JavaScript in the project, ~25 lines |
+| 2026-12-03 | Group | Best lists use IMDb weighted rating (m = 25,000 votes) | Plain rating put titles with few, very high votes above well-known classics |
+| 2026-12-03 | Group | Separate Movies, Series and Categories pages; categories built from the genres found in the data | Easier browsing; no hard-coded genre list to keep up to date |

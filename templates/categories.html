@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Categories · MovieMatch{% endblock %}
+{% block content %}
+<h1 class="page-title">Categories</h1>
+<section class="genre-grid">
+  {% for g, count in genres %}
+  <a class="genre-tile" href="{{ url_for('genre', genre=g) }}">
+    <span class="genre-name">{{ g }}</span>
+    <span class="genre-count">{{ "{:,}".format(count) }} titles</span>
+  </a>
+  {% endfor %}
+</section>
+{% endblock %}

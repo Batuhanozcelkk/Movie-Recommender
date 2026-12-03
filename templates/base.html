@@ -7,11 +7,20 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+  {% set here = request.path %}
   <header class="topbar">
     <a class="logo" href="{{ url_for('home') }}">Movie<span>Match</span></a>
     <nav>
-      <a href="{{ url_for('home') }}" class="{{ 'active' if request.endpoint == 'home' }}">Home</a>
-      <a href="{{ url_for('chat') }}" class="ask {{ 'active' if request.endpoint == 'chat' }}">Ask for a recommendation</a>
+      <a href="{{ url_for('home') }}" class="{{ 'active' if here == '/' }}">Home</a>
+      <a href="/movies" class="{{ 'active' if here == '/movies' }}">Movies</a>
+      <a href="/series" class="{{ 'active' if here == '/series' }}">Series</a>
+      <div class="dropdown">
+        <a href="{{ url_for('categories') }}" class="{{ 'active' if here.startswith('/categories') }}">Categories &#9662;</a>
+        <div class="dropdown-menu">
+          {% for g in nav_genres %}<a href="{{ url_for('genre', genre=g) }}">{{ g }}</a>{% endfor %}
+        </div>
+      </div>
+      <a href="{{ url_for('chat') }}" class="ask {{ 'active' if here == '/chat' }}">Ask for a recommendation</a>
     </nav>
     {% if is_demo %}<span class="demo">Demo data</span>{% endif %}
   </header>
