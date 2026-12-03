@@ -7,6 +7,9 @@ weekly trending list for the home page. Every public method works
 without an API key (returns None / an empty list) so the app still runs.
 """
 
+import threading
+import time
+
 import requests
 
 API_URL = "https://api.themoviedb.org/3"
@@ -23,12 +26,14 @@ def poster_url(poster_path, size: str = "w300"):
 
 
 class TMDBClient:
-    def __init__(self, api_key: str | None = None, timeout: float = 10):
+    def __init__(self, api_key: str | None = None, timeout: float = 10, cache: bool = True):
         # strip spaces and quotes that often come along when the key is pasted
         self.api_key = (api_key or "").strip().strip('"').strip("'") or None
         self.timeout = timeout
+        self.use_cache = cache
         self.last_error: str | None = None
         self._cache: dict = {}
+        self._local = threading.local()   # one connection per thread, reused between requests
 
     @property
     def has_key(self) -> bool:
@@ -40,12 +45,23 @@ class TMDBClient:
         "Read Access Token" (starts with eyJ). Both work, but are sent differently."""
         return bool(self.api_key) and len(self.api_key) > 40
 
-    def _request(self, path: str, params: dict):
+    def _session(self) -> requests.Session:
+        if not hasattr(self._local, "session"):
+            self._local.session = requests.Session()
+        return self._local.session
+
+    def _request(self, path: str, params: dict, retries: int = 3):
+        """Send one GET. Waits and tries again when TMDB says "too many requests" (429)."""
         if self.uses_token:
-            return requests.get(f"{API_URL}{path}", params=params, timeout=self.timeout,
-                                headers={"Authorization": f"Bearer {self.api_key}"})
-        return requests.get(f"{API_URL}{path}", timeout=self.timeout,
-                            params={"api_key": self.api_key, **params})
+            kwargs = {"params": params, "headers": {"Authorization": f"Bearer {self.api_key}"}}
+        else:
+            kwargs = {"params": {"api_key": self.api_key, **params}}
+        for attempt in range(retries + 1):
+            response = self._session().get(f"{API_URL}{path}", timeout=self.timeout, **kwargs)
+            if response.status_code != 429 or attempt == retries:
+                return response
+            time.sleep(float(response.headers.get("Retry-After", 2)) + attempt)
+        return response
 
     def _get(self, path: str, **params):
         """GET a TMDB endpoint. Returns parsed JSON, or None on any error.
@@ -73,7 +89,8 @@ class TMDBClient:
             return None
         self.last_error = None
         data = response.json()
-        self._cache[key] = data
+        if self.use_cache:
+            self._cache[key] = data
         return data
 
     def check(self) -> str | None:

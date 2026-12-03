@@ -62,14 +62,38 @@ class Recommender:
                                               sublinear_tf=True)
             self.vectors = self.vectorizer.fit_transform(texts)
 
-    def save_embeddings(self, path: str) -> None:
-        np.save(path, np.asarray(self.vectors, dtype=np.float16))
+    def save_embeddings(self, path) -> None:
+        """Save the vectors with the title ids they belong to (float16 halves the file size)."""
+        np.savez_compressed(path, vectors=np.asarray(self.vectors, dtype=np.float16),
+                            ids=self.titles["tconst"].to_numpy(dtype=str), model=self.model_name)
 
-    def load_embeddings(self, path: str) -> None:
+    def load_embeddings(self, path) -> bool:
+        """Load saved vectors if they were made by the same model for exactly these titles."""
+        try:
+            saved = np.load(path)
+        except (OSError, ValueError):
+            return False
+        same_titles = list(saved["ids"]) == list(self.titles["tconst"])
+        if not same_titles or str(saved["model"]) != self.model_name:
+            return False
         from sentence_transformers import SentenceTransformer
-        self.method = "embedding"
         self.model = SentenceTransformer(self.model_name)
-        self.vectors = np.load(path).astype(np.float32)
+        self.vectors = saved["vectors"].astype(np.float32)
+        return True
+
+    def load_or_build(self, cache_path=None) -> str:
+        """Use saved embeddings when possible, otherwise compute (and save) them.
+
+        Computing embeddings for ~70,000 summaries takes 20-40 minutes on a laptop,
+        so they are saved after the first run. TF-IDF is fast and never cached.
+        Returns "loaded" or "built".
+        """
+        if self.method == "embedding" and cache_path and self.load_embeddings(cache_path):
+            return "loaded"
+        self.build()
+        if self.method == "embedding" and cache_path:
+            self.save_embeddings(cache_path)
+        return "built"
 
     def _query_vector(self, query: str):
         if self.method == "embedding":

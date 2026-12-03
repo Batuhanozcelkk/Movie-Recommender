@@ -24,6 +24,7 @@ from movies.tmdb_client import TMDBClient, poster_url
 BASE = Path(__file__).parent
 REAL_DATA = BASE / "data" / "processed" / "titles.csv"
 SAMPLE_DATA = BASE / "data" / "sample" / "titles_sample.csv"
+EMBEDDING_CACHE = BASE / "data" / "processed" / "embeddings.npz"
 EXAMPLE_PROMPTS = [
     "a slow, sad sci-fi movie set in space",
     "funny series after 2018",
@@ -71,7 +72,10 @@ def cards(df: pd.DataFrame) -> list[dict]:
 titles, is_demo = load_titles()
 tmdb = TMDBClient(os.getenv("TMDB_API_KEY"))
 recommender = Recommender(titles)
-recommender.build()
+if not is_demo and recommender.method == "embedding" and not EMBEDDING_CACHE.exists():
+    print(f"First start with the full dataset: computing embeddings for {len(titles):,} titles.")
+    print("This takes 20-40 minutes once; later starts load them in seconds.")
+recommender.load_or_build(None if is_demo else EMBEDDING_CACHE)
 chats: dict[str, ChatSession] = {}   # in memory only, cleared when the app stops
 
 app = Flask(__name__)
@@ -131,4 +135,5 @@ def title(tconst):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # the auto-reloader would load the model and data twice, so it is turned off
+    app.run(debug=True, use_reloader=False)

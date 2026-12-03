@@ -16,13 +16,19 @@ BASICS_COLUMNS = ["tconst", "titleType", "primaryTitle", "isAdult",
                   "startYear", "endYear", "runtimeMinutes", "genres"]
 
 
-def load_basics(path: str) -> pd.DataFrame:
+def load_basics(path: str, types: list[str] | None = KEPT_TYPES,
+                chunk_size: int = 500_000) -> pd.DataFrame:
     """Read title.basics.tsv(.gz) and return the columns we need.
 
-    IMDb writes missing values as the two characters \\N.
+    The real file has over 11 million rows (mostly TV episodes), so it is
+    read in chunks and only the wanted title types are kept from each chunk.
+    This keeps memory use low. IMDb writes missing values as the two characters \\N.
     """
-    df = pd.read_csv(path, sep="\t", na_values="\\N", dtype=str,
-                     usecols=BASICS_COLUMNS, quoting=3)  # quoting=3: titles may contain quotes
+    chunks = pd.read_csv(path, sep="\t", na_values="\\N", dtype=str, usecols=BASICS_COLUMNS,
+                         quoting=3,  # titles may contain quote characters
+                         chunksize=chunk_size)
+    df = pd.concat(chunk[chunk["titleType"].isin(types)] if types else chunk
+                   for chunk in chunks)
     for col in ["startYear", "endYear", "runtimeMinutes"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
     df["isAdult"] = df["isAdult"] == "1"

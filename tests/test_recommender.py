@@ -57,3 +57,19 @@ def test_jaccard():
     from movies.recommender import jaccard
     assert jaccard({"A", "B"}, {"B", "C"}) == 1 / 3
     assert jaccard(set(), {"A"}) == 0.0
+
+
+def test_load_or_build_tfidf_does_not_cache(titles, tmp_path):
+    rec = Recommender(titles, method="tfidf")
+    assert rec.load_or_build(tmp_path / "emb.npz") == "built"
+    assert not (tmp_path / "emb.npz").exists()
+
+
+def test_saved_embeddings_must_match_titles(titles, tmp_path):
+    import numpy as np
+    rec = Recommender(titles, method="embedding")
+    rec.vectors = np.random.rand(len(titles), 8)
+    path = tmp_path / "emb.npz"
+    rec.save_embeddings(path)
+    other = Recommender(titles.iloc[:10], method="embedding")
+    assert other.load_embeddings(path) is False       # different titles: rebuild instead

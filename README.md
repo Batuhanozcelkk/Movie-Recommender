@@ -49,7 +49,7 @@ If `sentence-transformers` cannot be installed or the model cannot be downloaded
 
 **Optional – posters and live trending:** copy `.env.example` to `.env` and add a free TMDB API key. Then run `python scripts/add_posters.py` once to download poster links. Without a key the app still runs, with coloured cards instead of posters and local data for the trending row.
 
-**Rebuilding the dataset (optional, about 1 hour):** download `title.basics.tsv.gz` and `title.ratings.tsv.gz` from https://datasets.imdbws.com into `data/raw/`, then run `python scripts/build_dataset.py`.
+**Building the full dataset (optional, about 1 hour):** add a TMDB API key to `.env`, then run `python scripts/build_dataset.py`. It downloads the IMDb files, filters them and fetches a summary and poster for every title from TMDB. Progress is saved, so it can be stopped and started again. The first app start afterwards computes the embeddings once (20–40 minutes) and saves them to `data/processed/embeddings.npz`.
 
 ## Data sources
 
