@@ -17,3 +17,4 @@ Write each decision here as you make it, with the date and your name. This makes
 | 2026-12-03 | Group | Embeddings saved to embeddings.npz together with the title ids and model name | Recomputing 70,000 embeddings takes 20–40 minutes; the ids make sure an old file is never used for new data |
 | 2026-12-03 | Group | Flask auto-reloader turned off | It imported the app twice, loading the model and data twice |
 
+| 2026-12-03 | Group | Rows scroll with hover arrows (one small JS file), scrollbar hidden | Netflix-like browsing; the only JavaScript in the project, ~25 lines |

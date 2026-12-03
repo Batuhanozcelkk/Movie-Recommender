@@ -18,8 +18,12 @@
 {% macro row(heading, items) -%}
 <section class="row">
   <h2>{{ heading }}</h2>
-  <div class="row-track">
-    {% for t in items %}{{ title_card(t) }}{% endfor %}
+  <div class="row-wrap">
+    <button class="row-arrow left" type="button" aria-label="Scroll {{ heading }} left" hidden>&#8249;</button>
+    <div class="row-track">
+      {% for t in items %}{{ title_card(t) }}{% endfor %}
+    </div>
+    <button class="row-arrow right" type="button" aria-label="Scroll {{ heading }} right" hidden>&#8250;</button>
   </div>
 </section>
 {%- endmacro %}
