@@ -4,7 +4,7 @@
 {% block content %}
 <section class="detail">
   {{ poster(t, big=True) }}
-  <div>
+  <div class="detail-text">
     <p class="eyebrow">{{ t.kind }} · {{ t.year }}</p>
     <h1>{{ t.title }}</h1>
     <p class="meta"><span class="star">★ {{ t.rating }}</span> IMDb · {{ t.votes }} votes</p>
@@ -20,6 +20,16 @@
     </div>
     {% endif %}
   </div>
+  {% if trailer %}
+  <div class="trailer">
+    <p class="eyebrow">Trailer</p>
+    <div class="trailer-frame">
+      <iframe src="https://www.youtube-nocookie.com/embed/{{ trailer }}?rel=0"
+              title="{{ t.title }} trailer" loading="lazy" allowfullscreen
+              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"></iframe>
+    </div>
+  </div>
+  {% endif %}
 </section>
 
 {% if info and info.season_numbers %}

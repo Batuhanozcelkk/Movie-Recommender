@@ -71,7 +71,8 @@ Movie-Recommender/
 │   └── home_sections.py
 ├── scripts/
 │   ├── build_dataset.py   # builds data/processed/titles.csv from raw files
-│   └── add_posters.py     # adds TMDB poster links to a titles CSV
+│   ├── add_posters.py     # adds TMDB poster links to a titles CSV
+│   └── fetch_trailers.py  # finds a YouTube trailer for every title (trailers.csv)
 ├── templates/             # Jinja HTML templates
 ├── static/                # CSS and images
 ├── data/

@@ -44,3 +44,24 @@ def test_series_page_has_facts():
 
 def test_image_route_404_for_bad_name():
     assert webapp.app.test_client().get("/img/w500/not-an-image.txt").status_code == 404
+
+
+def test_trailer_shown_when_known(monkeypatch):
+    row = webapp.titles.iloc[0]
+    monkeypatch.setitem(webapp.trailers, row["tconst"], "abcDEF12345")
+    page = webapp.app.test_client().get(f"/title/{row['tconst']}").data.decode()
+    assert "youtube-nocookie.com/embed/abcDEF12345" in page
+
+
+def test_no_trailer_section_without_one(monkeypatch):
+    row = webapp.titles.iloc[1]
+    monkeypatch.setitem(webapp.trailers, row["tconst"], "")
+    page = webapp.app.test_client().get(f"/title/{row['tconst']}").data.decode()
+    assert "trailer-frame" not in page
+
+
+def test_bad_trailer_id_is_ignored(monkeypatch):
+    row = webapp.titles.iloc[2]
+    monkeypatch.setitem(webapp.trailers, row["tconst"], '"><script>')
+    page = webapp.app.test_client().get(f"/title/{row['tconst']}").data.decode()
+    assert "trailer-frame" not in page

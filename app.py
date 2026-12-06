@@ -10,6 +10,7 @@ in Python. The HTML templates in templates/ only display the results.
 
 import hashlib
 import os
+import re
 import secrets
 import sys
 from pathlib import Path
@@ -31,6 +32,7 @@ SAMPLE_DATA = BASE / "data" / "sample" / "titles_sample.csv"
 EMBEDDING_CACHE = BASE / "data" / "processed" / "embeddings.npz"
 EPISODES_FILE = BASE / "data" / "processed" / "episodes.csv.gz"
 IMAGE_CACHE = BASE / "data" / "cache" / "images"
+TRAILERS_FILE = BASE / "data" / "processed" / "trailers.csv"
 EXAMPLE_PROMPTS = [
     "a slow, sad sci-fi movie set in space",
     "funny series after 2018",
@@ -82,6 +84,24 @@ dns_fallback.enable_for(images.IMAGE_HOST)
 if tmdb.has_key:
     dns_fallback.enable_for("api.themoviedb.org")
 series_info = SeriesInfo.from_file(EPISODES_FILE, tmdb)
+
+# tconst -> YouTube id ("" = TMDB has no trailer); made by scripts/fetch_trailers.py
+trailers: dict[str, str] = {}
+if TRAILERS_FILE.exists():
+    trailers = (pd.read_csv(TRAILERS_FILE, keep_default_na=False, dtype=str)
+                  .set_index("tconst")["trailer"].to_dict())
+
+
+def trailer_of(row) -> str | None:
+    """Saved trailer id; for a title not looked up yet, ask TMDB once and remember the answer."""
+    tconst = row["tconst"]
+    if tconst not in trailers and tmdb.has_key:
+        try:
+            trailers[tconst] = tmdb.trailer_for(tconst, row["kind"]) or ""
+        except ConnectionError:
+            return None          # TMDB unreachable right now: try again on the next visit
+    key = trailers.get(tconst) or ""
+    return key if re.fullmatch(r"[A-Za-z0-9_-]{6,20}", key) else None   # only real YouTube ids
 recommender = Recommender(titles)
 if not is_demo and recommender.method == "embedding" and not EMBEDDING_CACHE.exists():
     print(f"First start with the full dataset: computing embeddings for {len(titles):,} titles.")
@@ -192,7 +212,7 @@ def title(tconst):
             requested = request.args.get("season", type=int)
             season = requested if requested in info["season_numbers"] else info["season_numbers"][0]
             episodes = series_info.season(tconst, season)
-    return render_template("title.html", t=card(row), similar=similar,
+    return render_template("title.html", t=card(row), similar=similar, trailer=trailer_of(row),
                            info=info, episodes=episodes, season=season)
 
 

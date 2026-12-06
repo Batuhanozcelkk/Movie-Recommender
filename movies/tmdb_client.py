@@ -143,6 +143,34 @@ class TMDBClient:
         data = self._get(f"/tv/{tmdb_id}/season/{season}")
         return (data or {}).get("episodes") or []
 
+    def trailer_for(self, tconst: str, kind: str) -> str | None:
+        """YouTube id of the best trailer of a title, or None if TMDB has none.
+
+        Movies can be asked for by IMDb id directly (one request); series need
+        their TMDB id first. Raises ConnectionError when TMDB could not be
+        reached, so a caller can tell "no trailer" from "try again later".
+        """
+        params = {"include_video_language": "en,null"}
+        data = None
+        if kind == "movie":
+            data = self._get(f"/movie/{tconst}/videos", **params)
+        if data is None:
+            self._raise_if_unreachable()
+            found = self.find_by_imdb_id(tconst)
+            if found is None:
+                self._raise_if_unreachable()
+                return None
+            data = self._get(f"/{found['media']}/{found['tmdb_id']}/videos", **params)
+            if data is None:
+                self._raise_if_unreachable()
+                return None
+        return best_trailer(data.get("results") or [])
+
+    def _raise_if_unreachable(self):
+        """A 404 means "not on TMDB"; any other failure means we should try again later."""
+        if self.last_error and not self.last_error.startswith("HTTP 404"):
+            raise ConnectionError(self.last_error)
+
     def external_imdb_id(self, media: str, tmdb_id: int) -> str | None:
         data = self._get(f"/{media}/{tmdb_id}/external_ids")
         return data.get("imdb_id") if data else None
@@ -165,3 +193,21 @@ class TMDBClient:
             if len(items) >= limit:
                 break
         return items
+
+
+VIDEO_TYPE_ORDER = {"Trailer": 0, "Teaser": 1, "Clip": 2}
+
+
+def best_trailer(videos: list[dict]) -> str | None:
+    """Pick one YouTube video: an official English trailer if there is one,
+    then any trailer, then a teaser, then a clip. Among equals, the first
+    published (the original trailer rather than a re-release)."""
+    usable = [v for v in videos
+              if v.get("site") == "YouTube" and v.get("key") and v.get("type") in VIDEO_TYPE_ORDER]
+    if not usable:
+        return None
+    usable.sort(key=lambda v: (VIDEO_TYPE_ORDER[v["type"]],
+                               not v.get("official", False),
+                               v.get("iso_639_1") != "en",
+                               v.get("published_at") or "9999"))
+    return usable[0]["key"]
