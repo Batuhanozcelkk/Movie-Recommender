@@ -70,7 +70,7 @@ def test_season_offline_and_with_tmdb():
 
     merged = SeriesInfo(EPISODES, FakeTMDB()).season("tt1", 2)
     assert merged[0]["title"] == "Back Again" and merged[0]["overview"] == "No spoilers here."
-    assert merged[0]["image"].endswith("/still.jpg")
+    assert merged[0]["image"] == "/img/w300/still.jpg"
     assert merged[1]["rating"] is None and merged[1]["upcoming"] is True
 
 

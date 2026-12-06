@@ -23,3 +23,4 @@ Write each decision here as you make it, with the date and your name. This makes
 | 2026-12-03 | Group | `python app.py --public` turns debug mode off | The debug error page has a code console; it must never be reachable through a shared link |
 | 2026-12-03 | Group | Series facts and episodes: IMDb episode file for structure and ratings, TMDB on page open for descriptions, status and images | Works offline with IMDb data; TMDB adds what IMDb does not have, and is cached in memory |
 | 2026-12-03 | Group | Episode rating chart scaled between the season lowest and highest rating | On a 0-10 or 5-10 scale all bars looked the same height |
+| 2026-12-06 | Group | Images served through /img/... by the app and cached in data/cache/images | Browsers on computers with a DNS redirect tool (GoodbyeDPI) could not load images from image.tmdb.org |

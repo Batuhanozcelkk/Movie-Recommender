@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from movies.tmdb_client import poster_url
+from movies.images import local_url
 
 STATUS_TEXT = {
     "Returning Series": "Ongoing",
@@ -132,7 +132,7 @@ class SeriesInfo:
                 "rating": f"{rating:.1f}" if rating else None,
                 "rating_value": rating or 0,
                 "votes": f"{int(votes):,}" if votes else None,
-                "image": poster_url(tmdb.get("still_path"), "w300"),
+                "image": local_url(tmdb.get("still_path"), "w300"),
             })
         add_bar_heights(result)
         return result

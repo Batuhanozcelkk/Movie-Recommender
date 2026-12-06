@@ -15,20 +15,22 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from flask import Flask, abort, redirect, render_template, request, session, url_for
+from flask import Flask, abort, redirect, render_template, request, send_file, session, url_for
 
 from movies.chatbot import ChatSession
 from movies.home_sections import KIND_NAMES, SORTS, browse_rows, genre_counts, genre_page, home_rows
 from movies import dns_fallback
 from movies.recommender import Recommender
 from movies.series_info import SeriesInfo
-from movies.tmdb_client import TMDBClient, poster_url
+from movies import images
+from movies.tmdb_client import TMDBClient
 
 BASE = Path(__file__).parent
 REAL_DATA = BASE / "data" / "processed" / "titles.csv"
 SAMPLE_DATA = BASE / "data" / "sample" / "titles_sample.csv"
 EMBEDDING_CACHE = BASE / "data" / "processed" / "embeddings.npz"
 EPISODES_FILE = BASE / "data" / "processed" / "episodes.csv.gz"
+IMAGE_CACHE = BASE / "data" / "cache" / "images"
 EXAMPLE_PROMPTS = [
     "a slow, sad sci-fi movie set in space",
     "funny series after 2018",
@@ -63,7 +65,7 @@ def card(row) -> dict:
         "rating": f"{row['averageRating']:.1f}",
         "votes": f"{int(row['numVotes']):,}",
         "overview": row.get("overview") or "",
-        "poster": poster_url(row.get("poster"), "w500"),
+        "poster": images.local_url(row.get("poster"), "w500"),
         "color": f"hsl({hue}, 45%, 32%)",
         "color2": f"hsl({(hue + 40) % 360}, 55%, 18%)",
     }
@@ -75,8 +77,10 @@ def cards(df: pd.DataFrame) -> list[dict]:
 
 titles, is_demo = load_titles()
 tmdb = TMDBClient(os.getenv("TMDB_API_KEY"))
+# Python uses DNS over HTTPS for TMDB when the system DNS is blocked (see movies/dns_fallback.py)
+dns_fallback.enable_for(images.IMAGE_HOST)
 if tmdb.has_key:
-    dns_fallback.enable_for("api.themoviedb.org")   # see movies/dns_fallback.py
+    dns_fallback.enable_for("api.themoviedb.org")
 series_info = SeriesInfo.from_file(EPISODES_FILE, tmdb)
 recommender = Recommender(titles)
 if not is_demo and recommender.method == "embedding" and not EMBEDDING_CACHE.exists():
@@ -119,6 +123,15 @@ def browse():
     rows = [(heading, cards(df)) for heading, df in browse_rows(titles, kind, tmdb)]
     hero = rows[0][1][0] if rows else None
     return render_template("home.html", rows=rows, hero=hero, page_title=KIND_NAMES[kind])
+
+
+@app.route("/img/<size>/<name>")
+def image(size, name):
+    """Posters and episode images through our app, cached on disk (see movies/images.py)."""
+    path = images.cached_image(size, name, IMAGE_CACHE)
+    if path is None:
+        abort(404)
+    return send_file(path, max_age=30 * 24 * 3600)
 
 
 @app.route("/categories")

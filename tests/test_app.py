@@ -40,3 +40,7 @@ def test_series_page_has_facts():
     series_id = webapp.titles[webapp.titles["kind"] == "series"].iloc[0]["tconst"]
     page = client.get(f"/title/{series_id}")
     assert page.status_code == 200
+
+
+def test_image_route_404_for_bad_name():
+    assert webapp.app.test_client().get("/img/w500/not-an-image.txt").status_code == 404
