@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Who's watching? · MovieMatch{% endblock %}
+{% block topbar %}{% include "_simple_bar.html" %}{% endblock %}
+{% block content %}
+<section class="profiles">
+  <h1>{{ "Manage profiles" if manage else "Who's watching?" }}</h1>
+  <div class="profile-grid">
+    {% for p in profiles %}
+    <div class="profile-item">
+      {% if manage %}
+      <a class="profile-pick" href="{{ url_for('profile_delete', profile_id=p.id) }}" title="Delete {{ p.name }}">
+        <span class="avatar-wrap"><img src="{{ url_for('avatar', avatar_id=p.avatar) }}" alt=""><span class="delete-mark">&#10005;</span></span>
+        <span class="profile-name">{{ p.name }}</span>
+      </a>
+      {% else %}
+      <form method="post" action="{{ url_for('profile_select', profile_id=p.id) }}">
+        <button class="profile-pick">
+          <span class="avatar-wrap"><img src="{{ url_for('avatar', avatar_id=p.avatar) }}" alt=""></span>
+          <span class="profile-name">{{ p.name }}</span>
+        </button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% if not manage and profiles | length < 8 %}
+    <div class="profile-item">
+      <a class="profile-pick add" href="{{ url_for('profile_new') }}">
+        <span class="avatar-wrap"><span class="plus">+</span></span>
+        <span class="profile-name">Add profile</span>
+      </a>
+    </div>
+    {% endif %}
+  </div>
+  {% if profiles %}
+  <a class="manage-btn" href="{{ url_for('profiles_page') if manage else url_for('profiles_page', manage=1) }}">
+    {{ "Done" if manage else "Manage profiles" }}
+  </a>
+  {% endif %}
+  {% if manage %}<p class="hint">Choose a profile to delete it.</p>{% endif %}
+</section>
+{% endblock %}

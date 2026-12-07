@@ -1,0 +1,4 @@
+<div class="quiz-progress" aria-label="Step {{ step }} of {{ steps_total }}">
+  <div class="quiz-progress-bar" style="width: {{ (step / steps_total * 100) | round | int }}%"></div>
+</div>
+<p class="quiz-step">Step {{ step }} of {{ steps_total }}</p>

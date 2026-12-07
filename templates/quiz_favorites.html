@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Your favourites · MovieMatch{% endblock %}
+{% block topbar %}{% include "_simple_bar.html" %}{% endblock %}
+{% block content %}
+<section class="quiz wide">
+  {% with step = total + 2, steps_total = total + 2 %}{% include "_quiz_progress.html" %}{% endwith %}
+  <h1>Pick 3 titles you love</h1>
+  <p class="sub">They help us find more like them. Don't know any of these?
+    <a class="link" href="{{ url_for('quiz_favorites', page=page + 1) }}">Show others</a></p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post">
+    <div class="pick-grid">
+      {% for t in items %}
+      <label class="pick">
+        <input type="checkbox" name="title" value="{{ t.id }}">
+        <span class="poster" style="--c1: {{ t.color }}; --c2: {{ t.color2 }}">
+          {% if t.poster %}<img src="{{ t.poster }}" alt="" loading="lazy">{% else %}<span class="poster-title">{{ t.title }}</span>{% endif %}
+          <span class="pick-mark">&#10003;</span>
+        </span>
+        <span class="card-name">{{ t.title }}</span>
+        <span class="card-meta">{{ t.year }} · {{ t.kind }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <div class="form-actions center sticky"><button class="btn primary">See my results</button></div>
+  </form>
+  <a class="quiz-back" href="{{ url_for('quiz_genres') }}">&#8249; Back</a>
+</section>
+{% endblock %}

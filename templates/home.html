@@ -22,5 +22,5 @@
   <input name="message" placeholder="What do you feel like watching? e.g. “a slow, sad film set in space”" autocomplete="off">
   <button>Ask</button>
 </form>
-{% for heading, items in rows %}{{ row(heading, items) }}{% endfor %}
+{% for heading, items, link in rows %}{{ row(heading, items, link) }}{% endfor %}
 {% endblock %}

@@ -23,3 +23,4 @@ Thumbs.db
 # Dataset build progress and embedding cache (large, rebuilt locally)
 data/processed/tmdb_details.csv
 data/processed/*.npz
+data/profiles.db

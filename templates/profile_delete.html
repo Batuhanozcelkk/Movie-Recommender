@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Delete profile · MovieMatch{% endblock %}
+{% block topbar %}{% include "_simple_bar.html" %}{% endblock %}
+{% block content %}
+<section class="profiles">
+  <img class="big-avatar" src="{{ url_for('avatar', avatar_id=p.avatar) }}" alt="">
+  <h1>Delete “{{ p.name }}”?</h1>
+  <p class="sub">The profile and its quiz results will be removed. This cannot be undone.</p>
+  <form method="post" class="form-actions center">
+    <button class="btn danger">Delete profile</button>
+    <a class="btn" href="{{ url_for('profiles_page', manage=1) }}">Keep it</a>
+  </form>
+</section>
+{% endblock %}

@@ -26,7 +26,9 @@ def test_hidden_gems_do_not_overlap_top_rated(titles):
 
 
 def test_home_rows_without_tmdb_key(titles):
-    headings = [h for h, _ in home_rows(titles, client=None, seed=1)]
+    rows = home_rows(titles, client=None, seed=1)
+    headings = [h for h, _, _ in rows]
+    assert all(link.startswith("/") for _, _, link in rows)
     assert headings[0] == "Trending Now" and "Hidden Gems" in headings
 
 
@@ -34,7 +36,7 @@ def test_browse_rows_only_one_kind(titles):
     for kind in ["movie", "series"]:
         rows = browse_rows(titles, kind, seed=1)
         assert rows
-        for _, df in rows:
+        for _, df, _ in rows:
             assert (df["kind"] == kind).all()
 
 
@@ -56,3 +58,17 @@ def test_genre_match_is_exact(titles):
     found, _ = genre_page(titles, "Music", sort="popular", per_page=100)
     for genres in found["genres"]:
         assert "Music" in genres.split(",")
+
+
+def test_browse_filters_and_sorts(titles):
+    from movies.home_sections import browse, browse_link
+    found, total = browse(titles, kind="series", year_from=2018, sort="popular")
+    assert total == len(found) and (found["kind"] == "series").all() and (found["startYear"] >= 2018).all()
+    assert list(found["numVotes"]) == sorted(found["numVotes"], reverse=True)
+    found, _ = browse(titles, min_rating=8.5, sort="rating")
+    assert (found["averageRating"] >= 8.5).all()
+    gems, _ = browse(titles, sort="gems")
+    assert (gems["numVotes"] < 25000).all() and (gems["averageRating"] >= 7.5).all()
+    page2, total = browse(titles, per_page=10, page=2)
+    assert len(page2) == min(10, max(total - 10, 0))
+    assert browse_link(kind="movie", genre=None, sort="rating") == "/browse?kind=movie&sort=rating"

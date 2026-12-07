@@ -8,22 +8,34 @@
 </head>
 <body>
   {% set here = request.path %}
+  {% block topbar %}
   <header class="topbar">
     <a class="logo" href="{{ url_for('home') }}">Movie<span>Match</span></a>
     <nav>
       <a href="{{ url_for('home') }}" class="{{ 'active' if here == '/' }}">Home</a>
       <a href="/movies" class="{{ 'active' if here == '/movies' }}">Movies</a>
       <a href="/series" class="{{ 'active' if here == '/series' }}">Series</a>
+      <a href="{{ url_for('browse_all') }}" class="{{ 'active' if here == '/browse' }}">Browse all</a>
       <div class="dropdown">
         <a href="{{ url_for('categories') }}" class="{{ 'active' if here.startswith('/categories') }}">Categories &#9662;</a>
         <div class="dropdown-menu">
           {% for g in nav_genres %}<a href="{{ url_for('genre', genre=g) }}">{{ g }}</a>{% endfor %}
         </div>
       </div>
-      <a href="{{ url_for('chat') }}" class="ask {{ 'active' if here == '/chat' }}">Ask for a recommendation</a>
+      <form class="search-box" action="{{ url_for('search') }}" method="get" role="search">
+        <input type="search" name="q" placeholder="Search titles" aria-label="Search titles"
+               value="{{ request.args.get('q', '') if request.endpoint == 'search' }}">
+      </form>
+      <a href="{{ url_for('chat') }}" class="ask {{ 'active' if here == '/chat' }}">Ask for picks</a>
     </nav>
     {% if is_demo %}<span class="demo">Demo data</span>{% endif %}
+    {% if profile %}
+    <a class="me" href="{{ url_for('profiles_page') }}" title="Switch profile">
+      <img src="{{ url_for('avatar', avatar_id=profile.avatar) }}" alt=""><span>{{ profile.name }}</span>
+    </a>
+    {% endif %}
   </header>
+  {% endblock %}
   <main>{% block content %}{% endblock %}</main>
   <footer>
     Data: IMDb non-commercial datasets{% if not is_demo %} and TMDB{% endif %}.

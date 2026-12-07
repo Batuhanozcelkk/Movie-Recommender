@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Quiz · MovieMatch{% endblock %}
+{% block topbar %}{% include "_simple_bar.html" %}{% endblock %}
+{% block content %}
+<section class="quiz">
+  {% with step = n, steps_total = total + 2 %}{% include "_quiz_progress.html" %}{% endwith %}
+  <h1>{{ q.text }}</h1>
+  <form method="post">
+    {% if q.type == "scale" %}
+    <div class="scale">
+      <span class="scale-end">{{ q.low.label }}</span>
+      <div class="scale-dots">
+        {% for v in range(1, steps + 1) %}
+        <label class="scale-dot">
+          <input type="radio" name="answer" value="{{ v }}" {{ 'checked' if (answer or 3) == v }}>
+          <span></span>
+        </label>
+        {% endfor %}
+      </div>
+      <span class="scale-end">{{ q.high.label }}</span>
+    </div>
+    <div class="form-actions center"><button class="btn primary">Next</button></div>
+    {% else %}
+    <div class="choice-grid">
+      {% for o in q.options %}
+      <button class="choice {{ 'on' if answer == loop.index0 }}" name="answer" value="{{ loop.index0 }}">
+        <span class="choice-icon">{{ o.icon }}</span>
+        <span>{{ o.label }}</span>
+      </button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </form>
+  {% if n > 1 %}<a class="quiz-back" href="{{ url_for('quiz_question', n=n-1) }}">&#8249; Back</a>{% endif %}
+</section>
+{% endblock %}

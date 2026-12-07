@@ -16,14 +16,21 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from flask import Flask, abort, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, Response, abort, redirect, render_template, request, send_file, session, url_for
 
+from movies import avatars
 from movies.chatbot import ChatSession
-from movies.home_sections import KIND_NAMES, SORTS, browse_rows, genre_counts, genre_page, home_rows
+from movies.home_sections import (BROWSE_SORTS, KIND_NAMES, SORTS, browse_rows, genre_counts,
+                                  genre_page, home_rows)
+from movies.home_sections import browse as browse_titles
 from movies import dns_fallback
+from movies.profiles import ProfileError, ProfileStore
+from movies.quiz import QUESTIONS, SCALE_STEPS, VIEWER_TYPE_BY_ID, build_taste, valid_answer, viewer_type
 from movies.recommender import Recommender
+from movies.search import TitleSearch
 from movies.series_info import SeriesInfo
 from movies import images
+from movies.taste import favorite_candidates, recommend_for
 from movies.tmdb_client import TMDBClient
 
 BASE = Path(__file__).parent
@@ -33,6 +40,7 @@ EMBEDDING_CACHE = BASE / "data" / "processed" / "embeddings.npz"
 EPISODES_FILE = BASE / "data" / "processed" / "episodes.csv.gz"
 IMAGE_CACHE = BASE / "data" / "cache" / "images"
 TRAILERS_FILE = BASE / "data" / "processed" / "trailers.csv"
+PROFILE_DB = BASE / "data" / "profiles.db"
 EXAMPLE_PROMPTS = [
     "a slow, sad sci-fi movie set in space",
     "funny series after 2018",
@@ -102,12 +110,16 @@ def trailer_of(row) -> str | None:
             return None          # TMDB unreachable right now: try again on the next visit
     key = trailers.get(tconst) or ""
     return key if re.fullmatch(r"[A-Za-z0-9_-]{6,20}", key) else None   # only real YouTube ids
+
+
+search_index = TitleSearch(titles)
 recommender = Recommender(titles)
 if not is_demo and recommender.method == "embedding" and not EMBEDDING_CACHE.exists():
     print(f"First start with the full dataset: computing embeddings for {len(titles):,} titles.")
     print("This takes 20-40 minutes once; later starts load them in seconds.")
 recommender.load_or_build(None if is_demo else EMBEDDING_CACHE)
 chats: dict[str, ChatSession] = {}   # in memory only, cleared when the app stops
+profiles = ProfileStore(PROFILE_DB)
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(16)
@@ -117,10 +129,36 @@ GENRES = genre_counts(titles, min_titles=20 if is_demo else 100)
 GENRE_NAMES = {g for g, _ in GENRES}
 
 
+QUIZ_GENRES = sorted(g for g, _ in genre_counts(titles, min_titles=1)
+                     if g not in ("Adult", "News", "Talk-Show", "Reality-TV", "Game-Show", "Short"))
+# pages that work without choosing a profile first
+OPEN_ENDPOINTS = {"static", "image", "avatar", "profiles_page", "profile_new", "profile_select",
+                  "profile_delete"}
+QUIZ_ENDPOINTS = {"quiz_question", "quiz_genres", "quiz_favorites"}
+
+
+def current_profile() -> dict | None:
+    return profiles.get(session.get("profile_id"))
+
+
+@app.before_request
+def require_profile():
+    """Like Netflix: choose a profile first; a new profile goes through the quiz first."""
+    if request.endpoint is None or request.endpoint in OPEN_ENDPOINTS:
+        return None
+    profile = current_profile()
+    if profile is None:
+        session.pop("profile_id", None)
+        return redirect(url_for("profiles_page"))
+    if not profile["quiz_done"] and request.endpoint not in QUIZ_ENDPOINTS:
+        return redirect(url_for("quiz_question", n=1))
+    return None
+
+
 @app.context_processor
 def common():
     return {"is_demo": is_demo, "method": recommender.method,
-            "nav_genres": sorted(g for g, _ in GENRES)}
+            "nav_genres": sorted(g for g, _ in GENRES), "profile": current_profile()}
 
 
 def current_chat() -> ChatSession:
@@ -131,8 +169,12 @@ def current_chat() -> ChatSession:
 
 @app.route("/")
 def home():
-    rows = [(heading, cards(df)) for heading, df in home_rows(titles, tmdb)]
+    rows = [(heading, cards(df), link) for heading, df, link in home_rows(titles, tmdb)]
     hero = rows[0][1][0] if rows else None
+    profile = current_profile()
+    for_you = recommend_for(profile, titles, recommender, k=20)
+    if not for_you.empty:
+        rows.insert(0, (f"For {profile['name']}", cards(for_you), url_for("for_you")))
     return render_template("home.html", rows=rows, hero=hero)
 
 
@@ -140,7 +182,7 @@ def home():
 @app.route("/series")
 def browse():
     kind = "movie" if request.path == "/movies" else "series"
-    rows = [(heading, cards(df)) for heading, df in browse_rows(titles, kind, tmdb)]
+    rows = [(heading, cards(df), link) for heading, df, link in browse_rows(titles, kind, tmdb)]
     hero = rows[0][1][0] if rows else None
     return render_template("home.html", rows=rows, hero=hero, page_title=KIND_NAMES[kind])
 
@@ -152,6 +194,34 @@ def image(size, name):
     if path is None:
         abort(404)
     return send_file(path, max_age=30 * 24 * 3600)
+
+
+@app.route("/search")
+def search():
+    query = request.args.get("q", "").strip()[:100]
+    found = search_index.search(query, limit=60) if query else titles.iloc[0:0]
+    return render_template("search.html", query=query, items=cards(found))
+
+
+@app.route("/browse")
+def browse_all():
+    args = request.args
+    filters = {
+        "kind": args.get("kind") if args.get("kind") in KIND_NAMES else None,
+        "genre": args.get("genre") if args.get("genre") in GENRE_NAMES else None,
+        "year_from": args.get("year_from", type=int),
+        "year_to": args.get("year_to", type=int),
+        "min_rating": args.get("min_rating", type=float),
+        "sort": args.get("sort") if args.get("sort") in BROWSE_SORTS else "popular",
+    }
+    page = max(args.get("page", 1, type=int), 1)
+    found, total = browse_titles(titles, page=page, **filters)
+    pages = max((total + 59) // 60, 1)
+    link_args = {k: v for k, v in filters.items() if v not in (None, "")}
+    return render_template("browse.html", items=cards(found), total=total, page=page, pages=pages,
+                           f=filters, link_args=link_args, kinds=KIND_NAMES, sorts=BROWSE_SORTS,
+                           genres=sorted(GENRE_NAMES), year_min=int(titles["startYear"].min()),
+                           year_max=int(titles["startYear"].max()))
 
 
 @app.route("/categories")
@@ -221,6 +291,141 @@ def port_in_use(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.settimeout(0.5)
         return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+# ---------- profiles ----------
+
+@app.route("/avatar/<avatar_id>.svg")
+def avatar(avatar_id):
+    picture = avatars.svg(avatar_id)
+    if picture is None:
+        abort(404)
+    return Response(picture, mimetype="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.route("/profiles")
+def profiles_page():
+    return render_template("profiles.html", profiles=profiles.all(), manage=bool(request.args.get("manage")))
+
+
+@app.route("/profiles/new", methods=["GET", "POST"])
+def profile_new():
+    error, name, chosen = None, "", avatars.DEFAULT_AVATAR
+    if request.method == "POST":
+        name = request.form.get("name", "")
+        chosen = request.form.get("avatar") if request.form.get("avatar") in avatars.AVATAR_IDS else chosen
+        try:
+            session["profile_id"] = profiles.create(name, chosen)
+            session.pop("quiz", None)
+            session.pop("quiz_genres", None)
+            return redirect(url_for("quiz_question", n=1))
+        except ProfileError as problem:
+            error = str(problem)
+    return render_template("profile_new.html", error=error, name=name, chosen=chosen,
+                           avatar_list=avatars.all_avatars(), groups=avatars.GROUPS)
+
+
+@app.route("/profiles/<int:profile_id>/select", methods=["POST"])
+def profile_select(profile_id):
+    if profiles.get(profile_id) is None:
+        abort(404)
+    session["profile_id"] = profile_id
+    return redirect(url_for("home"))
+
+
+@app.route("/profiles/<int:profile_id>/delete", methods=["GET", "POST"])
+def profile_delete(profile_id):
+    profile = profiles.get(profile_id)
+    if profile is None:
+        abort(404)
+    if request.method == "POST":
+        profiles.delete(profile_id)
+        if session.get("profile_id") == profile_id:
+            session.pop("profile_id", None)
+        return redirect(url_for("profiles_page"))
+    return render_template("profile_delete.html", p=profile)
+
+
+# ---------- taste quiz ----------
+
+def quiz_answers() -> dict:
+    return session.get("quiz", {})
+
+
+@app.route("/quiz/<int:n>", methods=["GET", "POST"])
+def quiz_question(n):
+    if not 1 <= n <= len(QUESTIONS):
+        abort(404)
+    question = QUESTIONS[n - 1]
+    if request.method == "POST":
+        answer = request.form.get("answer")
+        if valid_answer(question, answer):
+            session["quiz"] = {**quiz_answers(), question["id"]: int(answer)}
+            if n < len(QUESTIONS):
+                return redirect(url_for("quiz_question", n=n + 1))
+            return redirect(url_for("quiz_genres"))
+    return render_template("quiz.html", q=question, n=n, total=len(QUESTIONS),
+                           answer=quiz_answers().get(question["id"]), steps=SCALE_STEPS)
+
+
+def first_missing_question() -> int | None:
+    answers = quiz_answers()
+    for n, question in enumerate(QUESTIONS, 1):
+        if question["id"] not in answers:
+            return n
+    return None
+
+
+@app.route("/quiz/genres", methods=["GET", "POST"])
+def quiz_genres():
+    missing = first_missing_question()
+    if missing:
+        return redirect(url_for("quiz_question", n=missing))
+    error = None
+    chosen = session.get("quiz_genres", [])
+    if request.method == "POST":
+        chosen = [g for g in request.form.getlist("genre") if g in QUIZ_GENRES]
+        if 3 <= len(chosen) <= 5:
+            session["quiz_genres"] = chosen
+            return redirect(url_for("quiz_favorites"))
+        error = "Please pick between 3 and 5 genres."
+    return render_template("quiz_genres.html", genres=QUIZ_GENRES, chosen=chosen, error=error,
+                           total=len(QUESTIONS))
+
+
+@app.route("/quiz/favorites", methods=["GET", "POST"])
+def quiz_favorites():
+    missing = first_missing_question()
+    if missing:
+        return redirect(url_for("quiz_question", n=missing))
+    genres = session.get("quiz_genres")
+    if not genres:
+        return redirect(url_for("quiz_genres"))
+    taste = build_taste(quiz_answers(), genres)
+    error = None
+    if request.method == "POST":
+        picked = [t for t in request.form.getlist("title") if t in set(titles["tconst"])]
+        if len(picked) == 3:
+            kind = viewer_type(taste)
+            profiles.save_quiz_result(session["profile_id"], taste, genres, picked, kind["id"])
+            session.pop("quiz", None)
+            session.pop("quiz_genres", None)
+            return redirect(url_for("for_you", welcome=1))
+        error = f"Please pick exactly 3 titles (you picked {len(picked)})."
+    page = max(request.args.get("page", 0, type=int), 0)
+    candidates = favorite_candidates(titles, taste, genres, page=page)
+    return render_template("quiz_favorites.html", items=cards(candidates), page=page, error=error,
+                           total=len(QUESTIONS))
+
+
+@app.route("/for-you")
+def for_you():
+    profile = current_profile()
+    kind = VIEWER_TYPE_BY_ID.get(profile["viewer_type"])
+    favorites = titles[titles["tconst"].isin(profile["favorites"] or [])]
+    recs = recommend_for(profile, titles, recommender, k=60)
+    return render_template("for_you.html", kind=kind, items=cards(recs), favorites=cards(favorites),
+                           welcome=bool(request.args.get("welcome")))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Add profile · MovieMatch{% endblock %}
+{% block topbar %}{% include "_simple_bar.html" %}{% endblock %}
+{% block content %}
+<section class="profile-form">
+  <h1>Add profile</h1>
+  <p class="sub">Pick a name and an avatar. Then a short quiz will learn what you like to watch.</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post">
+    <label class="name-field">Name
+      <input name="name" value="{{ name }}" maxlength="20" placeholder="e.g. Sude" required autofocus>
+    </label>
+    {% for group in groups %}
+    <h2>{{ group }}</h2>
+    <div class="avatar-grid">
+      {% for a in avatar_list if a.group == group %}
+      <label class="avatar-option" title="{{ a.name }}">
+        <input type="radio" name="avatar" value="{{ a.id }}" {{ 'checked' if a.id == chosen }}>
+        <img src="{{ url_for('avatar', avatar_id=a.id) }}" alt="{{ a.name }}">
+      </label>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <div class="form-actions">
+      <button class="btn primary">Continue to the quiz</button>
+      <a class="btn" href="{{ url_for('profiles_page') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

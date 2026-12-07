@@ -15,9 +15,9 @@
 </a>
 {%- endmacro %}
 
-{% macro row(heading, items) -%}
+{% macro row(heading, items, link=None) -%}
 <section class="row">
-  <h2>{{ heading }}</h2>
+  <h2>{{ heading }}{% if link %} <a class="see-all" href="{{ link }}">See all &#8250;</a>{% endif %}</h2>
   <div class="row-wrap">
     <button class="row-arrow left" type="button" aria-label="Scroll {{ heading }} left" hidden>&#8249;</button>
     <div class="row-track">

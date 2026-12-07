@@ -12,6 +12,7 @@ average, so 9.4 from 30,000 votes no longer beats 8.6 from 2 million votes.
 """
 
 import datetime
+from urllib.parse import urlencode
 
 import pandas as pd
 
@@ -21,6 +22,7 @@ HOME_GENRES = ["Sci-Fi", "Thriller", "Comedy", "Drama", "Horror", "Animation"]
 BROWSE_GENRES = ["Action", "Comedy", "Drama", "Thriller", "Horror", "Sci-Fi", "Crime",
                  "Romance", "Animation", "Mystery", "Fantasy", "Documentary"]
 SORTS = {"rating": "Top rated", "popular": "Most popular", "newest": "Newest"}
+BROWSE_SORTS = {**SORTS, "gems": "Hidden gems"}
 KIND_NAMES = {"movie": "Movies", "series": "Series"}
 
 
@@ -95,35 +97,50 @@ def genre_row(titles: pd.DataFrame, genre: str, n: int = 20) -> pd.DataFrame:
     return best(pool[pool["numVotes"] >= 10000], n)
 
 
+def browse_link(**params) -> str:
+    """Address of the Browse all page with these filters (empty ones left out)."""
+    return "/browse?" + urlencode({k: v for k, v in params.items() if v not in (None, "")})
+
+
+def genre_link(genre: str, kind: str | None = None) -> str:
+    return f"/categories/{genre}" + (f"?kind={kind}" if kind else "")
+
+
 def _keep_filled(rows):
-    return [(heading, row) for heading, row in rows if not row.empty]
+    return [(heading, row, link) for heading, row, link in rows if not row.empty]
 
 
-def home_rows(titles: pd.DataFrame, client=None, seed: int | None = None) -> list[tuple[str, pd.DataFrame]]:
-    """Home page: movies and series together."""
+def home_rows(titles: pd.DataFrame, client=None,
+              seed: int | None = None) -> list[tuple[str, pd.DataFrame, str]]:
+    """Home page rows as (heading, titles, "See all" link): movies and series together."""
+    year = current_year()
     rows = [
-        ("Trending Now", trending_row(titles, client)),
-        ("Top Rated Movies – Last 10 Years", top_rated(titles, "movie")),
-        ("Top Rated Series – Last 10 Years", top_rated(titles, "series")),
-        ("Hidden Gems", hidden_gems(titles, seed=seed)),
+        ("Trending Now", trending_row(titles, client), browse_link(sort="popular", year_from=year - 2)),
+        ("Top Rated Movies – Last 10 Years", top_rated(titles, "movie"),
+         browse_link(kind="movie", sort="rating", year_from=year - 9)),
+        ("Top Rated Series – Last 10 Years", top_rated(titles, "series"),
+         browse_link(kind="series", sort="rating", year_from=year - 9)),
+        ("Hidden Gems", hidden_gems(titles, seed=seed), browse_link(sort="gems")),
     ]
-    rows += [(genre, genre_row(titles, genre)) for genre in HOME_GENRES]
+    rows += [(genre, genre_row(titles, genre), genre_link(genre)) for genre in HOME_GENRES]
     return _keep_filled(rows)
 
 
 def browse_rows(titles: pd.DataFrame, kind: str, client=None,
-                seed: int | None = None) -> list[tuple[str, pd.DataFrame]]:
+                seed: int | None = None) -> list[tuple[str, pd.DataFrame, str]]:
     """Movies page or Series page: the same kind of rows, for one kind only."""
-    name = KIND_NAMES[kind]
+    name, year = KIND_NAMES[kind], current_year()
     pool = of_kind(titles, kind)
     rows = [
-        (f"Trending {name}", trending_row(titles, client, kind=kind)),
-        (f"Most Popular {name}", most_popular(pool)),
-        ("Top Rated – Last 10 Years", top_rated(pool)),
-        ("All-Time Best", top_rated(pool, years=None, min_votes=50000)),
-        ("Hidden Gems", hidden_gems(pool, seed=seed)),
+        (f"Trending {name}", trending_row(titles, client, kind=kind),
+         browse_link(kind=kind, sort="popular", year_from=year - 2)),
+        (f"Most Popular {name}", most_popular(pool), browse_link(kind=kind, sort="popular")),
+        ("Top Rated – Last 10 Years", top_rated(pool),
+         browse_link(kind=kind, sort="rating", year_from=year - 9)),
+        ("All-Time Best", top_rated(pool, years=None, min_votes=50000), browse_link(kind=kind, sort="rating")),
+        ("Hidden Gems", hidden_gems(pool, seed=seed), browse_link(kind=kind, sort="gems")),
     ]
-    rows += [(genre, genre_row(pool, genre)) for genre in BROWSE_GENRES]
+    rows += [(genre, genre_row(pool, genre), genre_link(genre, kind)) for genre in BROWSE_GENRES]
     return _keep_filled(rows)
 
 
@@ -135,16 +152,35 @@ def genre_counts(titles: pd.DataFrame, min_titles: int = 100) -> list[tuple[str,
     return [(g, int(c)) for g, c in counts.items() if g and c >= min_titles]
 
 
-def genre_page(titles: pd.DataFrame, genre: str, kind: str | None = None,
-               sort: str = "rating", page: int = 1, per_page: int = 60) -> tuple[pd.DataFrame, int]:
-    """One page of a genre listing and the total number of matching titles."""
-    pool = of_kind(with_genre(titles, genre), kind)
+def browse(titles: pd.DataFrame, kind: str | None = None, genre: str | None = None,
+           year_from: int | None = None, year_to: int | None = None, min_rating: float | None = None,
+           sort: str = "popular", page: int = 1, per_page: int = 60) -> tuple[pd.DataFrame, int]:
+    """One page of the full catalogue with filters, and the number of matching titles."""
+    pool = of_kind(titles, kind)
+    if genre:
+        pool = with_genre(pool, genre)
+    if year_from:
+        pool = pool[pool["startYear"] >= year_from]
+    if year_to:
+        pool = pool[pool["startYear"] <= year_to]
+    if min_rating:
+        pool = pool[pool["averageRating"] >= min_rating]
+
     if sort == "popular":
         pool = pool.sort_values("numVotes", ascending=False)
     elif sort == "newest":
         pool = pool[pool["numVotes"] >= 1000].sort_values(["startYear", "numVotes"], ascending=False)
-    else:
+    elif sort == "gems":
+        pool = pool[(pool["averageRating"] >= 7.5) & (pool["numVotes"].between(1000, TOP_RATED_MIN_VOTES - 1))]
+        pool = pool.sort_values(["averageRating", "numVotes"], ascending=False)
+    else:   # "rating": weighted rating, enough votes for it to mean something
         pool = pool[pool["numVotes"] >= 5000]
         pool = pool.assign(weighted=weighted_rating(pool)).sort_values("weighted", ascending=False)
     start = (max(page, 1) - 1) * per_page
     return pool.iloc[start:start + per_page], len(pool)
+
+
+def genre_page(titles: pd.DataFrame, genre: str, kind: str | None = None,
+               sort: str = "rating", page: int = 1, per_page: int = 60) -> tuple[pd.DataFrame, int]:
+    """One page of a genre listing and the total number of matching titles."""
+    return browse(titles, kind=kind, genre=genre, sort=sort, page=page, per_page=per_page)

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import title_card %}
+{% block title %}Browse all · MovieMatch{% endblock %}
+{% block content %}
+<div class="list-head">
+  <h1 class="page-title">Browse all</h1>
+  <span class="back">{{ "{:,}".format(total) }} titles</span>
+</div>
+<form class="browse-filters" action="{{ url_for('browse_all') }}" method="get">
+  <label>Type
+    <select name="kind">
+      <option value="">Movies &amp; series</option>
+      {% for k, name in kinds.items() %}<option value="{{ k }}" {{ 'selected' if f.kind == k }}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Genre
+    <select name="genre">
+      <option value="">All genres</option>
+      {% for g in genres %}<option {{ 'selected' if f.genre == g }}>{{ g }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>From
+    <input type="number" name="year_from" min="{{ year_min }}" max="{{ year_max }}" placeholder="{{ year_min }}" value="{{ f.year_from or '' }}">
+  </label>
+  <label>To
+    <input type="number" name="year_to" min="{{ year_min }}" max="{{ year_max }}" placeholder="{{ year_max }}" value="{{ f.year_to or '' }}">
+  </label>
+  <label>Rating
+    <select name="min_rating">
+      <option value="">Any</option>
+      {% for r in [6, 7, 7.5, 8, 8.5] %}<option value="{{ r }}" {{ 'selected' if f.min_rating == r }}>{{ r }}+</option>{% endfor %}
+    </select>
+  </label>
+  <label>Sort by
+    <select name="sort">
+      {% for s, name in sorts.items() %}<option value="{{ s }}" {{ 'selected' if f.sort == s }}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button>Apply</button>
+  <a class="reset" href="{{ url_for('browse_all') }}">Reset</a>
+</form>
+{% if items %}
+<div class="results list-grid">{% for t in items %}{{ title_card(t) }}{% endfor %}</div>
+{% else %}
+<p class="empty">No titles match these filters.</p>
+{% endif %}
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}<a href="{{ url_for('browse_all', page=page-1, **link_args) }}">&#8249; Previous</a>{% endif %}
+  <span>Page {{ page }} of {{ "{:,}".format(pages) }}</span>
+  {% if page < pages %}<a href="{{ url_for('browse_all', page=page+1, **link_args) }}">Next &#8250;</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import title_card %}
+{% block title %}{{ query ~ " · " if query }}Search · MovieMatch{% endblock %}
+{% block content %}
+<div class="list-head">
+  <h1 class="page-title">{% if query %}Results for “{{ query }}”{% else %}Search{% endif %}</h1>
+</div>
+<form class="search-big" action="{{ url_for('search') }}" method="get" role="search">
+  <input type="search" name="q" value="{{ query }}" placeholder="Type a movie or series name…" autofocus aria-label="Search titles">
+  <button>Search</button>
+</form>
+{% if items %}
+<div class="results list-grid">{% for t in items %}{{ title_card(t) }}{% endfor %}</div>
+{% elif query %}
+<p class="empty">Nothing found for “{{ query }}”. Check the spelling, or <a class="link" href="{{ url_for('chat', q=query) }}">ask for a recommendation</a> instead.</p>
+{% endif %}
+{% endblock %}

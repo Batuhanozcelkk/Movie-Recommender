@@ -25,3 +25,9 @@ Write each decision here as you make it, with the date and your name. This makes
 | 2026-12-03 | Group | Episode rating chart scaled between the season lowest and highest rating | On a 0-10 or 5-10 scale all bars looked the same height |
 | 2026-12-06 | Group | Images served through /img/... by the app and cached in data/cache/images | Browsers on computers with a DNS redirect tool (GoodbyeDPI) could not load images from image.tmdb.org |
 | 2026-12-07 | Group | Trailers stored as YouTube ids (trailers.csv, ~1-2 MB) and embedded next to the summary | Downloading videos would take terabytes and is not allowed; an id is enough to play it from YouTube |
+| 2026-12-07 | Group | Netflix-style profiles (name + avatar only), no login with passwords | The course forbids storing real people's personal data or passwords |
+| 2026-12-07 | Group | Own SVG avatars generated in Python instead of avatars from streaming services | Those are other companies' copyrighted images |
+| 2026-12-07 | Group | Profiles in SQLite (Python's built-in sqlite3) | No extra install; a real database for a small amount of data |
+| 2026-12-07 | Group | Quiz question about watching foreign-language titles replaced by preferred movie length | The dataset has no language field, so that answer could not change the results; runtime is in the data |
+| 2026-12-07 | Group | For You score = 40% similarity to the 3 favourites + 30% genre points + 20% weighted rating + 10% fit (era, length) | Favourites describe taste best; genres and quality keep the list varied and good |
+| 2026-12-07 | Group | Search by title only, with difflib typo correction and prefix matching | Searching by topic is already covered by the chat and the categories |

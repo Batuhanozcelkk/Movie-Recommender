@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import title_card %}
+{% block title %}For you · MovieMatch{% endblock %}
+{% block content %}
+<section class="viewer-type">
+  <img class="big-avatar" src="{{ url_for('avatar', avatar_id=profile.avatar) }}" alt="">
+  <div>
+    <p class="eyebrow">{{ "Your result" if welcome else profile.name ~ "'s viewer type" }}</p>
+    <h1>{{ kind.name if kind else "Your picks" }}</h1>
+    {% if kind %}<p class="overview">{{ kind.text }}</p>{% endif %}
+    {% if favorites %}
+    <p class="meta">Based on your quiz and your favourites:
+      {% for f in favorites %}<a class="link" href="{{ url_for('title', tconst=f.id) }}">{{ f.title }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
+    {% endif %}
+    <div class="buttons">
+      <a class="btn primary" href="{{ url_for('home') }}">Go to home</a>
+      <a class="btn" href="{{ url_for('quiz_question', n=1) }}">Retake the quiz</a>
+    </div>
+  </div>
+</section>
+<h2 class="page-title small">Picked for {{ profile.name }}</h2>
+<div class="results list-grid">{% for t in items %}{{ title_card(t) }}{% endfor %}</div>
+{% endblock %}
