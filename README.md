@@ -20,7 +20,7 @@ A chat-style movie and TV series recommender written in Python. The user describ
 - **Home page rows:** trending titles, top rated movies and series of the last 10 years, hidden gems (high rating, few votes) and one row per genre.
 - **Detail view:** poster, summary, genres, year and IMDb rating for each title, a YouTube trailer next to the summary, and for series the seasons, status and an episode panel with ratings.
 - **Profiles:** a Netflix-style "Who's watching?" screen. A profile has only a name and one of 36 avatars drawn for this project, with no password, e-mail or other personal data (stored in `data/profiles.db`).
-- **Taste quiz:** every new profile answers 15 questions, picks 3–5 genres and 3 favourite titles. The result is a viewer type and a personal **For You** list, also shown as the first row of the home page.
+- **Taste quiz:** every new profile answers 25 questions, then picks at least 5 genres and at least 5 favourite titles (no upper limit). The result is a viewer type and a personal **For You** list, also shown as the first row of the home page.
 - **Search:** title search in the top bar that tolerates typos and unfinished words.
 - **Browse all:** the full catalogue with filters (type, genre, years, rating, sort) and pages; every home row has a *See all* link.
 
@@ -76,7 +76,7 @@ Movie-Recommender/
 │   ├── search.py          # typo-tolerant title search
 │   ├── profiles.py        # SQLite profile store
 │   ├── avatars.py         # 36 SVG avatars drawn in Python
-│   ├── quiz.py            # 15 questions, taste profile, viewer types
+│   ├── quiz.py            # 25 questions, taste profile, viewer types
 │   └── taste.py           # For You recommendations
 ├── scripts/
 │   ├── build_dataset.py   # builds data/processed/titles.csv from raw files

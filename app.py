@@ -25,7 +25,8 @@ from movies.home_sections import (BROWSE_SORTS, KIND_NAMES, SORTS, browse_rows, 
 from movies.home_sections import browse as browse_titles
 from movies import dns_fallback
 from movies.profiles import ProfileError, ProfileStore
-from movies.quiz import QUESTIONS, SCALE_STEPS, VIEWER_TYPE_BY_ID, build_taste, valid_answer, viewer_type
+from movies.quiz import (MIN_FAVORITES, MIN_GENRES, QUESTIONS, SCALE_STEPS, VIEWER_TYPE_BY_ID, build_taste,
+                         valid_answer, viewer_type)
 from movies.recommender import Recommender
 from movies.search import TitleSearch
 from movies.series_info import SeriesInfo
@@ -316,8 +317,8 @@ def profile_new():
         chosen = request.form.get("avatar") if request.form.get("avatar") in avatars.AVATAR_IDS else chosen
         try:
             session["profile_id"] = profiles.create(name, chosen)
-            session.pop("quiz", None)
-            session.pop("quiz_genres", None)
+            for key in ("quiz", "quiz_genres", "quiz_picks"):
+                session.pop(key, None)
             return redirect(url_for("quiz_question", n=1))
         except ProfileError as problem:
             error = str(problem)
@@ -385,12 +386,12 @@ def quiz_genres():
     chosen = session.get("quiz_genres", [])
     if request.method == "POST":
         chosen = [g for g in request.form.getlist("genre") if g in QUIZ_GENRES]
-        if 3 <= len(chosen) <= 5:
+        if len(chosen) >= MIN_GENRES:
             session["quiz_genres"] = chosen
             return redirect(url_for("quiz_favorites"))
-        error = "Please pick between 3 and 5 genres."
+        error = f"Please pick at least {MIN_GENRES} genres (you picked {len(chosen)})."
     return render_template("quiz_genres.html", genres=QUIZ_GENRES, chosen=chosen, error=error,
-                           total=len(QUESTIONS))
+                           total=len(QUESTIONS), minimum=MIN_GENRES)
 
 
 @app.route("/quiz/favorites", methods=["GET", "POST"])
@@ -402,20 +403,30 @@ def quiz_favorites():
     if not genres:
         return redirect(url_for("quiz_genres"))
     taste = build_taste(quiz_answers(), genres)
+    known = set(titles["tconst"])
+    picks = [t for t in session.get("quiz_picks", []) if t in known]   # chosen on earlier pages
+    page = max(request.args.get("page", 0, type=int), 0)
     error = None
     if request.method == "POST":
-        picked = [t for t in request.form.getlist("title") if t in set(titles["tconst"])]
-        if len(picked) == 3:
+        on_this_page = set(request.form.getlist("shown"))
+        ticked = [t for t in request.form.getlist("title") if t in known]
+        # what is ticked on this page replaces this page's earlier choices; other pages stay
+        picks = [t for t in picks if t not in on_this_page] + [t for t in ticked if t not in picks]
+        session["quiz_picks"] = picks
+        if request.form.get("action") == "more":
+            return redirect(url_for("quiz_favorites", page=page + 1))
+        if len(picks) >= MIN_FAVORITES:
             kind = viewer_type(taste)
-            profiles.save_quiz_result(session["profile_id"], taste, genres, picked, kind["id"])
-            session.pop("quiz", None)
-            session.pop("quiz_genres", None)
+            profiles.save_quiz_result(session["profile_id"], taste, genres, picks, kind["id"])
+            for key in ("quiz", "quiz_genres", "quiz_picks"):
+                session.pop(key, None)
             return redirect(url_for("for_you", welcome=1))
-        error = f"Please pick exactly 3 titles (you picked {len(picked)})."
-    page = max(request.args.get("page", 0, type=int), 0)
+        error = f"Please pick at least {MIN_FAVORITES} titles (you have {len(picks)})."
     candidates = favorite_candidates(titles, taste, genres, page=page)
+    picked_elsewhere = cards(titles[titles["tconst"].isin(picks) & ~titles["tconst"].isin(candidates["tconst"])])
     return render_template("quiz_favorites.html", items=cards(candidates), page=page, error=error,
-                           total=len(QUESTIONS))
+                           total=len(QUESTIONS), picks=picks, picked_elsewhere=picked_elsewhere,
+                           minimum=MIN_FAVORITES)
 
 
 @app.route("/for-you")

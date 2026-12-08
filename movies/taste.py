@@ -3,7 +3,7 @@
 Owner: Member 3
 
 Each title gets four scores between 0 and 1 and they are mixed:
-  story    40%  how close its summary is to the 3 favourite titles
+  story    40%  how close its summary is to the favourite titles
                 (cosine similarity to the average of their vectors)
   genres   30%  how well its genres match the quiz's genre points
   quality  20%  IMDb weighted rating
@@ -105,6 +105,8 @@ def recommend_for(profile: dict, titles: pd.DataFrame, recommender,
     pool = pool[_between(pool["numVotes"], low, high)]
     if taste["prefs"].get("popularity") == "hidden":
         pool = pool[pool["averageRating"] >= 7.0]
+    if prefs.get("min_rating"):
+        pool = pool[pool["averageRating"] >= prefs["min_rating"]]
     if pool.empty:
         return pool
 

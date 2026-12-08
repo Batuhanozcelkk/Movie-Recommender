@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     created     TEXT NOT NULL,
     taste       TEXT,            -- JSON: what the quiz found out (NULL until the quiz is done)
     genres      TEXT,            -- JSON list of the genres picked in the quiz
-    favorites   TEXT,            -- JSON list of the 3 titles picked in the quiz
+    favorites   TEXT,            -- JSON list of the favourite titles picked in the quiz (at least 5)
     viewer_type TEXT
 )
 """

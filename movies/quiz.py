@@ -1,4 +1,4 @@
-"""The 15-question taste quiz and how answers turn into a taste profile.
+"""The 25-question taste quiz and how answers turn into a taste profile.
 
 Owner: Member 3
 
@@ -88,10 +88,62 @@ QUESTIONS = [
         {"label": "With family", "icon": "🏠", "genres": {"Family": 2, "Animation": 1, "Adventure": 1}, "traits": {"light": 1}},
         {"label": "With my partner", "icon": "💞", "genres": {"Romance": 2, "Comedy": 1}, "traits": {"heart": 1}},
     ]},
+    {"id": "setting", "type": "cards", "text": "Where would you most like a story to take you?", "options": [
+        {"label": "Space or the far future", "icon": "🚀", "genres": {"Sci-Fi": 3, "Adventure": 1}, "traits": {"visual": 1, "complex": 1}},
+        {"label": "The dark streets of a big city", "icon": "🌃", "genres": {"Crime": 3, "Thriller": 1}, "traits": {"dark": 2}},
+        {"label": "A quiet small town", "icon": "🏡", "genres": {"Drama": 2, "Mystery": 1}, "traits": {"heart": 1}},
+        {"label": "A world of magic", "icon": "🪄", "genres": {"Fantasy": 3, "Adventure": 1}, "traits": {"visual": 2}},
+        {"label": "Centuries ago", "icon": "🏰", "genres": {"History": 2, "War": 1, "Biography": 1}, "traits": {"truth": 2}},
+    ]},
+    {"id": "hero", "type": "cards", "text": "Which main character do you root for?", "options": [
+        {"label": "The underdog who never gives up", "icon": "🥊", "genres": {"Sport": 2, "Drama": 1}, "traits": {"heart": 2}},
+        {"label": "The anti-hero with a dark side", "icon": "🕶️", "genres": {"Crime": 2, "Thriller": 1}, "traits": {"dark": 2}},
+        {"label": "The genius who solves everything", "icon": "🧠", "genres": {"Mystery": 2, "Biography": 1}, "traits": {"complex": 2}},
+        {"label": "An ordinary person in a crazy situation", "icon": "🙃", "genres": {"Comedy": 2, "Adventure": 1}, "traits": {"humor": 1, "light": 1}},
+    ]},
+    {"id": "humour", "type": "cards", "text": "What kind of humour makes you laugh?", "options": [
+        {"label": "Dark and dry", "icon": "🖤", "genres": {"Comedy": 1, "Crime": 1}, "traits": {"dark": 1, "humor": 2}},
+        {"label": "Silly and over the top", "icon": "🤪", "genres": {"Comedy": 2, "Family": 1}, "traits": {"humor": 2, "light": 1}},
+        {"label": "Clever, witty dialogue", "icon": "💬", "genres": {"Comedy": 2, "Drama": 1}, "traits": {"humor": 2}},
+        {"label": "I'm not here to laugh", "icon": "😐", "genres": {"Drama": 1, "Thriller": 1}},
+    ]},
+    {"id": "romance", "type": "scale", "text": "How much romance do you want in a story?",
+     "low": {"label": "None, thanks", "genres": {"Thriller": 1, "Action": 1}},
+     "high": {"label": "Love stories all the way", "genres": {"Romance": 4, "Drama": 1}, "traits": {"heart": 2}}},
+    {"id": "fantasy", "type": "scale", "text": "Dragons, magic and made-up worlds?",
+     "low": {"label": "Keep it realistic", "genres": {"Drama": 1, "Crime": 1, "Biography": 1}, "traits": {"truth": 1}},
+     "high": {"label": "The more magic the better", "genres": {"Fantasy": 4, "Adventure": 1, "Animation": 1}, "traits": {"visual": 2}}},
+    {"id": "war", "type": "cards", "text": "How about war stories and big historical epics?", "options": [
+        {"label": "Yes, I love them", "icon": "⚔️", "genres": {"War": 3, "History": 2}, "traits": {"truth": 1}},
+        {"label": "Only if they're really good", "icon": "🤔", "genres": {"War": 1}},
+        {"label": "Not for me", "icon": "🕊️", "avoid": ["War"]},
+    ]},
+    {"id": "sport", "type": "cards", "text": "Do you enjoy sports stories?", "options": [
+        {"label": "Yes, the more the better", "icon": "🏆", "genres": {"Sport": 4}, "traits": {"heart": 1}},
+        {"label": "Sometimes", "icon": "⚽", "genres": {"Sport": 1}},
+        {"label": "Not really", "icon": "🙅", "avoid": ["Sport"]},
+    ]},
+    {"id": "music", "type": "cards", "text": "Musicals and stories about musicians?", "options": [
+        {"label": "Love them", "icon": "🎤", "genres": {"Music": 3, "Musical": 3}, "traits": {"heart": 1}},
+        {"label": "Films about music, yes. People singing, no", "icon": "🎸", "genres": {"Music": 2}, "avoid": ["Musical"]},
+        {"label": "Not my thing", "icon": "🔇", "avoid": ["Musical", "Music"]},
+    ]},
+    {"id": "documentary", "type": "cards", "text": "Do you watch documentaries?", "options": [
+        {"label": "Yes, often", "icon": "🎥", "genres": {"Documentary": 4}, "traits": {"truth": 2}},
+        {"label": "Once in a while", "icon": "📖", "genres": {"Documentary": 1}},
+        {"label": "Never", "icon": "🚫", "avoid": ["Documentary"]},
+    ]},
+    {"id": "quality", "type": "cards", "text": "How picky are you?", "options": [
+        {"label": "Only the highest rated, please", "icon": "⭐", "set": {"min_rating": 7.5}},
+        {"label": "A solid rating is enough", "icon": "👍", "set": {"min_rating": 6.5}},
+        {"label": "I'll watch anything that sounds fun", "icon": "🎉", "set": {"min_rating": None}, "traits": {"hidden": 1}},
+    ]},
 ]
 
 SCALE_STEPS = 5
 GENRE_PICK_POINTS = 3
+MIN_GENRES = 5          # at least this many genres; no upper limit
+MIN_FAVORITES = 5       # at least this many favourite titles; no upper limit
 
 VIEWER_TYPES = [
     {"id": "mind-bender", "name": "The Mind-Bender", "traits": {"complex": 2}, "genres": ["Sci-Fi", "Mystery"],
@@ -143,7 +195,8 @@ def build_taste(answers: dict, picked_genres: list[str]) -> dict:
     """Turn quiz answers (question id -> answer) and picked genres into a taste profile."""
     genres = defaultdict(float)
     traits = defaultdict(float)
-    prefs = {"kind": None, "series_length": None, "era": None, "popularity": "balanced", "runtime": None}
+    prefs = {"kind": None, "series_length": None, "era": None, "popularity": "balanced", "runtime": None,
+             "min_rating": None}
     avoid = set()
 
     for question in QUESTIONS:

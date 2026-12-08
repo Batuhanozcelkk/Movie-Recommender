@@ -29,5 +29,7 @@ Write each decision here as you make it, with the date and your name. This makes
 | 2026-12-07 | Group | Own SVG avatars generated in Python instead of avatars from streaming services | Those are other companies' copyrighted images |
 | 2026-12-07 | Group | Profiles in SQLite (Python's built-in sqlite3) | No extra install; a real database for a small amount of data |
 | 2026-12-07 | Group | Quiz question about watching foreign-language titles replaced by preferred movie length | The dataset has no language field, so that answer could not change the results; runtime is in the data |
-| 2026-12-07 | Group | For You score = 40% similarity to the 3 favourites + 30% genre points + 20% weighted rating + 10% fit (era, length) | Favourites describe taste best; genres and quality keep the list varied and good |
+| 2026-12-07 | Group | For You score = 40% similarity to the favourites + 30% genre points + 20% weighted rating + 10% fit (era, length) | Favourites describe taste best; genres and quality keep the list varied and good |
 | 2026-12-07 | Group | Search by title only, with difflib typo correction and prefix matching | Searching by topic is already covered by the chat and the categories |
+| 2026-12-08 | Group | Quiz grown to 25 questions; every new question changes genres, avoided genres or a filter (e.g. minimum rating) | Each answer must change the results, otherwise the question only makes the quiz longer |
+| 2026-12-08 | Group | At least 5 genres and at least 5 favourite titles, no upper limit; picks are kept when "Show others" loads new titles | More favourites describe taste better; picks must not be lost between pages |

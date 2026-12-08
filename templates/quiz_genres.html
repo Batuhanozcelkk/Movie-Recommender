@@ -5,7 +5,7 @@
 <section class="quiz">
   {% with step = total + 1, steps_total = total + 2 %}{% include "_quiz_progress.html" %}{% endwith %}
   <h1>Which genres do you love?</h1>
-  <p class="sub">Pick 3 to 5.</p>
+  <p class="sub">Pick at least {{ minimum }}, as many as you like.</p>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
   <form method="post">
     <div class="genre-pick">

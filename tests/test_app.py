@@ -125,12 +125,13 @@ def test_full_profile_and_quiz_flow():
     for n, question in enumerate(QUESTIONS, 1):
         answer = 3 if question["type"] == "scale" else 0
         c.post(f"/quiz/{n}", data={"answer": answer})
-    assert c.post("/quiz/genres", data={"genre": ["Drama"]}).status_code == 200      # too few genres
-    response = c.post("/quiz/genres", data={"genre": ["Drama", "Comedy", "Sci-Fi"]})
+    few = ["Drama", "Comedy", "Sci-Fi"]
+    assert b"at least 5" in c.post("/quiz/genres", data={"genre": few}).data      # too few genres
+    response = c.post("/quiz/genres", data={"genre": few + ["Crime", "Thriller", "Romance"]})
     assert response.headers["Location"].endswith("/quiz/favorites")
-    picks = list(webapp.titles["tconst"][:3])
-    assert b"exactly 3" in c.post("/quiz/favorites", data={"title": picks[:2]}).data
-    response = c.post("/quiz/favorites", data={"title": picks})
+    picks = list(webapp.titles["tconst"][:6])
+    assert b"at least 5" in c.post("/quiz/favorites", data={"title": picks[:4], "action": "done"}).data
+    response = c.post("/quiz/favorites", data={"title": picks, "action": "done"})
     assert "/for-you" in response.headers["Location"]
     result = c.get("/for-you?welcome=1").data.decode()
     assert "Your result" in result and "Picked for Sude" in result
@@ -162,3 +163,31 @@ def test_avatar_svg():
     response = c.get("/avatar/owl-1.svg")
     assert response.status_code == 200 and response.mimetype == "image/svg+xml"
     assert c.get("/avatar/nothing-9.svg").status_code == 404
+
+
+def test_picks_are_kept_across_pages():
+    c = browser(quiz_done=False)
+    with c.session_transaction() as s:
+        s["quiz"] = {q["id"]: (3 if q["type"] == "scale" else 0) for q in QUESTIONS}
+        s["quiz_genres"] = ["Drama", "Comedy", "Sci-Fi", "Crime", "Thriller"]
+    ids = list(webapp.titles["tconst"])
+    # page 0: 3 ticked, then "Show others"
+    response = c.post("/quiz/favorites?page=0", data={"shown": ids[:4], "title": ids[:3], "action": "more"})
+    assert response.headers["Location"].endswith("page=1")
+    # page 1: 2 more ticked and done -> 5 in total, enough
+    response = c.post("/quiz/favorites?page=1", data={"shown": ids[10:14], "title": ids[10:12], "action": "done"})
+    assert "/for-you" in response.headers["Location"]
+    saved = webapp.profiles.all()[0]["favorites"]
+    assert set(saved) == set(ids[:3] + ids[10:12])
+
+
+def test_unticking_on_a_page_removes_it():
+    c = browser(quiz_done=False)
+    with c.session_transaction() as s:
+        s["quiz"] = {q["id"]: (3 if q["type"] == "scale" else 0) for q in QUESTIONS}
+        s["quiz_genres"] = ["Drama", "Comedy", "Sci-Fi", "Crime", "Thriller"]
+        s["quiz_picks"] = ["t_a", "t_b"]
+    ids = list(webapp.titles["tconst"])
+    c.post("/quiz/favorites?page=0", data={"shown": ids[:3], "title": ids[:1], "action": "more"})
+    with c.session_transaction() as s:
+        assert s["quiz_picks"] == [ids[0]]          # unknown ids dropped, only the ticked one kept
