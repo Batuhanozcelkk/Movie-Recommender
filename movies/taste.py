@@ -96,11 +96,12 @@ def _scale(values) -> np.ndarray:
 
 
 def recommend_for(profile: dict, titles: pd.DataFrame, recommender,
-                  k: int = 20, offset: int = 0) -> pd.DataFrame:
-    """The best titles for a profile that has finished the quiz."""
+                  k: int = 20, offset: int = 0, watched=()) -> pd.DataFrame:
+    """The best titles for a profile that has finished the quiz.
+    Favourites and titles already marked as watched are never suggested."""
     taste, favorites = profile["taste"], profile["favorites"] or []
     prefs = taste["prefs"]
-    pool = _base_pool(titles, taste, exclude=favorites)
+    pool = _base_pool(titles, taste, exclude=list(favorites) + list(watched))
     low, high = POPULARITY_VOTES.get(prefs.get("popularity"), (5000, None))
     pool = pool[_between(pool["numVotes"], low, high)]
     if taste["prefs"].get("popularity") == "hidden":

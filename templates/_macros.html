@@ -1,5 +1,6 @@
 {% macro poster(t, big=False) -%}
 <div class="poster {{ 'big' if big }}" style="--c1: {{ t.color }}; --c2: {{ t.color2 }}">
+  {% if t.watched and not big %}<span class="watched-badge" title="Watched">&#10003;</span>{% endif %}
   {% if t.poster %}<img src="{{ t.poster }}" alt="{{ t.title }} poster" loading="lazy">
   {% else %}<span class="poster-title">{{ t.title }}</span>{% endif %}
 </div>

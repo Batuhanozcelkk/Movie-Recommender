@@ -30,9 +30,16 @@
     </nav>
     {% if is_demo %}<span class="demo">Demo data</span>{% endif %}
     {% if profile %}
-    <a class="me" href="{{ url_for('profiles_page') }}" title="Switch profile">
-      <img src="{{ url_for('avatar', avatar_id=profile.avatar) }}" alt=""><span>{{ profile.name }}</span>
-    </a>
+    <div class="dropdown me-menu">
+      <button class="me" type="button" aria-haspopup="true">
+        <img src="{{ url_for('avatar', avatar_id=profile.avatar) }}" alt=""><span>{{ profile.name }}</span> &#9662;
+      </button>
+      <div class="dropdown-menu me-dropdown">
+        <a href="{{ url_for('profiles_page') }}">Switch profile</a>
+        <a href="{{ url_for('watched_page') }}">Watched{% if watched_count %} <span class="count">{{ watched_count }}</span>{% endif %}</a>
+        <a href="{{ url_for('for_you') }}">For you</a>
+      </div>
+    </div>
     {% endif %}
   </header>
   {% endblock %}

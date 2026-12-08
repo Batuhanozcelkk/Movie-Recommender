@@ -191,3 +191,41 @@ def test_unticking_on_a_page_removes_it():
     c.post("/quiz/favorites?page=0", data={"shown": ids[:3], "title": ids[:1], "action": "more"})
     with c.session_transaction() as s:
         assert s["quiz_picks"] == [ids[0]]          # unknown ids dropped, only the ticked one kept
+
+
+def test_mark_watched_and_list():
+    c = browser()
+    t1, t2 = webapp.titles["tconst"].iloc[5], webapp.titles["tconst"].iloc[6]
+    page = c.get(f"/title/{t1}").data.decode()
+    assert "I watched this" in page
+    c.post(f"/title/{t1}/watched")
+    c.post(f"/title/{t2}/watched")
+    assert "watch-btn on" in c.get(f"/title/{t1}").data.decode()
+    listing = c.get("/watched").data.decode()
+    name1, name2 = webapp.titles["primaryTitle"].iloc[5], webapp.titles["primaryTitle"].iloc[6]
+    assert name1 in listing and name2 in listing and listing.index(name2) < listing.index(name1)
+    c.post(f"/title/{t1}/watched", data={"next": "/watched"})          # remove from the list page
+    assert name1 not in c.get("/watched").data.decode()
+
+
+def test_watched_redirect_stays_on_site():
+    c = browser()
+    t = webapp.titles["tconst"].iloc[0]
+    response = c.post(f"/title/{t}/watched", data={"next": "https://evil.example"})
+    assert response.headers["Location"].endswith(f"/title/{t}")
+    assert c.post("/title/nope/watched").status_code == 404
+
+
+def test_watched_titles_leave_for_you():
+    c = browser()
+    profile = webapp.profiles.all()[0]
+    first = webapp.recommend_for(profile, webapp.titles, webapp.recommender, k=1)["tconst"].iloc[0]
+    c.post(f"/title/{first}/watched")
+    again = webapp.recommend_for(profile, webapp.titles, webapp.recommender, k=60,
+                                 watched=webapp.profiles.watched(profile["id"]))
+    assert first not in set(again["tconst"])
+
+
+def test_profile_menu_has_switch_and_watched():
+    page = browser().get("/").data.decode()
+    assert "Switch profile" in page and "/watched" in page

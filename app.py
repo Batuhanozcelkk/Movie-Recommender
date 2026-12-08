@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from flask import Flask, Response, abort, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, Response, abort, g, redirect, render_template, request, send_file, session, url_for
 
 from movies import avatars
 from movies.chatbot import ChatSession
@@ -79,6 +79,7 @@ def card(row) -> dict:
         "poster": images.local_url(row.get("poster"), "w500"),
         "color": f"hsl({hue}, 45%, 32%)",
         "color2": f"hsl({(hue + 40) % 360}, 55%, 18%)",
+        "watched": row["tconst"] in getattr(g, "watched", ()),
     }
 
 
@@ -153,13 +154,17 @@ def require_profile():
         return redirect(url_for("profiles_page"))
     if not profile["quiz_done"] and request.endpoint not in QUIZ_ENDPOINTS:
         return redirect(url_for("quiz_question", n=1))
+    g.profile = profile
+    g.watched_list = profiles.watched(profile["id"])
+    g.watched = set(g.watched_list)       # cards show a tick for these
     return None
 
 
 @app.context_processor
 def common():
     return {"is_demo": is_demo, "method": recommender.method,
-            "nav_genres": sorted(g for g, _ in GENRES), "profile": current_profile()}
+            "nav_genres": sorted(name for name, _ in GENRES), "profile": current_profile(),
+            "watched_count": len(getattr(g, "watched", ()))}
 
 
 def current_chat() -> ChatSession:
@@ -173,7 +178,7 @@ def home():
     rows = [(heading, cards(df), link) for heading, df, link in home_rows(titles, tmdb)]
     hero = rows[0][1][0] if rows else None
     profile = current_profile()
-    for_you = recommend_for(profile, titles, recommender, k=20)
+    for_you = recommend_for(profile, titles, recommender, k=20, watched=g.watched)
     if not for_you.empty:
         rows.insert(0, (f"For {profile['name']}", cards(for_you), url_for("for_you")))
     return render_template("home.html", rows=rows, hero=hero)
@@ -284,6 +289,7 @@ def title(tconst):
             season = requested if requested in info["season_numbers"] else info["season_numbers"][0]
             episodes = series_info.season(tconst, season)
     return render_template("title.html", t=card(row), similar=similar, trailer=trailer_of(row),
+                           is_watched=tconst in g.watched,
                            info=info, episodes=episodes, season=season)
 
 
@@ -429,12 +435,36 @@ def quiz_favorites():
                            minimum=MIN_FAVORITES)
 
 
+@app.route("/title/<tconst>/watched", methods=["POST"])
+def toggle_watched(tconst):
+    if not (titles["tconst"] == tconst).any():
+        abort(404)
+    profiles.toggle_watched(g.profile["id"], tconst)
+    back = request.form.get("next", "")
+    # only go back to a page of this site
+    if not back.startswith("/") or back.startswith("//"):
+        back = url_for("title", tconst=tconst)
+    return redirect(back)
+
+
+@app.route("/watched")
+def watched_page():
+    kind = request.args.get("kind") if request.args.get("kind") in KIND_NAMES else None
+    order = {t: i for i, t in enumerate(g.watched_list)}
+    found = titles[titles["tconst"].isin(order)]
+    if kind:
+        found = found[found["kind"] == kind]
+    found = found.assign(order=found["tconst"].map(order)).sort_values("order")
+    return render_template("watched.html", items=cards(found), kind=kind, kinds=KIND_NAMES,
+                           total=len(g.watched_list))
+
+
 @app.route("/for-you")
 def for_you():
     profile = current_profile()
     kind = VIEWER_TYPE_BY_ID.get(profile["viewer_type"])
     favorites = titles[titles["tconst"].isin(profile["favorites"] or [])]
-    recs = recommend_for(profile, titles, recommender, k=60)
+    recs = recommend_for(profile, titles, recommender, k=60, watched=g.watched)
     return render_template("for_you.html", kind=kind, items=cards(recs), favorites=cards(favorites),
                            welcome=bool(request.args.get("welcome")))
 

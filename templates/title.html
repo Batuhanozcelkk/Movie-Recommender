@@ -8,6 +8,12 @@
     <p class="eyebrow">{{ t.kind }} · {{ t.year }}</p>
     <h1>{{ t.title }}</h1>
     <p class="meta"><span class="star">★ {{ t.rating }}</span> IMDb · {{ t.votes }} votes</p>
+    <form method="post" action="{{ url_for('toggle_watched', tconst=t.id) }}" class="watched-form">
+      <button class="watch-btn {{ 'on' if is_watched }}">
+        {% if is_watched %}&#10003; Watched{% else %}+ I watched this{% endif %}
+      </button>
+      {% if is_watched %}<span class="watch-hint">Click again to remove it from your list</span>{% endif %}
+    </form>
     <p class="genres">{{ t.genres }}</p>
     <p class="overview">{{ t.overview }}</p>
     {% if info %}

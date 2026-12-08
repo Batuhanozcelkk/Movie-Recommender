@@ -35,3 +35,17 @@ def test_avatars_are_valid_svg():
         picture = avatars.svg(avatar_id)
         assert picture.startswith("<svg") and picture.endswith("</svg>") and "{bg}" not in picture
     assert avatars.svg("<script>") is None
+
+
+def test_watched_toggle_and_order():
+    store = ProfileStore(":memory:")
+    a, b = store.create("A", "cat-1"), store.create("B", "owl-1")
+    assert store.toggle_watched(a, "tt1") is True
+    store.toggle_watched(a, "tt2")
+    store.toggle_watched(b, "tt9")
+    assert store.watched(a) == ["tt2", "tt1"]           # most recent first
+    assert store.watched(b) == ["tt9"]                  # each profile has its own list
+    assert store.toggle_watched(a, "tt1") is False      # second press removes it
+    assert store.watched(a) == ["tt2"] and not store.is_watched(a, "tt1")
+    store.delete(a)
+    assert store.watched(a) == []

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import title_card %}
+{% block title %}Watched · MovieMatch{% endblock %}
+{% block content %}
+<div class="list-head">
+  <h1 class="page-title">Watched</h1>
+  <span class="back">{{ total }} title{{ 's' if total != 1 }}</span>
+</div>
+<div class="filters">
+  <div class="pills">
+    <a class="{{ 'on' if not kind }}" href="{{ url_for('watched_page') }}">All</a>
+    {% for k, name in kinds.items() %}<a class="{{ 'on' if kind == k }}" href="{{ url_for('watched_page', kind=k) }}">{{ name }}</a>{% endfor %}
+  </div>
+</div>
+{% if items %}
+<div class="results list-grid">
+  {% for t in items %}
+  <div class="watched-item">
+    {{ title_card(t) }}
+    <form method="post" action="{{ url_for('toggle_watched', tconst=t.id) }}">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <button class="remove-btn" title="Remove from watched">Remove</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty">Nothing here yet. Open any movie or series and press <strong>“I watched this”</strong> to add it.</p>
+{% endif %}
+{% endblock %}

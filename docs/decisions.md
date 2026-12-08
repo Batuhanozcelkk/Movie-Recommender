@@ -33,3 +33,4 @@ Write each decision here as you make it, with the date and your name. This makes
 | 2026-12-07 | Group | Search by title only, with difflib typo correction and prefix matching | Searching by topic is already covered by the chat and the categories |
 | 2026-12-08 | Group | Quiz grown to 25 questions; every new question changes genres, avoided genres or a filter (e.g. minimum rating) | Each answer must change the results, otherwise the question only makes the quiz longer |
 | 2026-12-08 | Group | At least 5 genres and at least 5 favourite titles, no upper limit; picks are kept when "Show others" loads new titles | More favourites describe taste better; picks must not be lost between pages |
+| 2026-12-08 | Group | "I watched this" per profile (SQLite table), Watched page, ticks on cards; watched titles leave For You | Lets each viewer keep a list and stops recommending what they have already seen |

@@ -21,6 +21,7 @@ A chat-style movie and TV series recommender written in Python. The user describ
 - **Detail view:** poster, summary, genres, year and IMDb rating for each title, a YouTube trailer next to the summary, and for series the seasons, status and an episode panel with ratings.
 - **Profiles:** a Netflix-style "Who's watching?" screen. A profile has only a name and one of 36 avatars drawn for this project, with no password, e-mail or other personal data (stored in `data/profiles.db`).
 - **Taste quiz:** every new profile answers 25 questions, then picks at least 5 genres and at least 5 favourite titles (no upper limit). The result is a viewer type and a personal **For You** list, also shown as the first row of the home page.
+- **Watched list:** "I watched this" on every title page; watched titles get a tick everywhere, are listed under the profile menu (Switch profile / Watched) and are left out of For You.
 - **Search:** title search in the top bar that tolerates typos and unfinished words.
 - **Browse all:** the full catalogue with filters (type, genre, years, rating, sort) and pages; every home row has a *See all* link.
 
